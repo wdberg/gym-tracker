@@ -242,7 +242,7 @@ nav.tabs a[aria-current="page"]{color:var(--ink); background:var(--surface2); bo
 <script>
 (function(){
 'use strict';
-var APP_VERSION='2.7.0';
+var APP_VERSION='2.8.0';
 
 /* ---------- dates ---------- */
 function pad(n){return String(n).padStart(2,'0')}
@@ -1191,7 +1191,7 @@ function timersSetup(){
 
 /* ---------- workouts: exercise library, ready-made workouts, build your own ---------- */
 // Each exercise: [id, name, default sets x reps, coaching cue, 1 = no weight to log]
-var LIB_CATS=[['kb','Kettlebell'],['cal','Calisthenics'],['gym','Gym lifting'],['mob','Mobility & stretching']];
+var LIB_CATS=[['kb','Kettlebell'],['cal','Calisthenics'],['gym','Gym lifting'],['mob','Mobility & stretching'],['run','Running & walking']];
 var LIB={
  kb:[
   ['kb-swing','Two-hand kettlebell swing','4 × 15','Hinge, not squat. Snap the hips; the bell floats to chest height.'],
@@ -1289,7 +1289,25 @@ var LIB={
   ['mob-foamroll','Foam roll legs','2 min each leg','Calves, quads and outer thighs. Slow passes.',1],
   ['mob-supine-twist','Supine twist','45 s each side','Knees fall to one side, shoulders stay down.',1],
   ['mob-legs-wall','Legs up the wall','3 min','Hips close to the wall, breathe slowly.',1],
-  ['mob-cobra','Cobra or sphinx','5 breaths','Lift the chest gently, hips stay down.',1]]
+  ['mob-cobra','Cobra or sphinx','5 breaths','Lift the chest gently, hips stay down.',1]],
+ run:[
+  ['run-warmwalk','Warm-up walk','5 min','Start slow and build to a brisk pace.',1],
+  ['run-cooldown','Cool-down walk','5 min','Ease right down and let your breathing settle.',1],
+  ['run-easy','Easy run','20–30 min','Conversational pace: you could talk in full sentences.',1],
+  ['run-recovery','Recovery jog','20 min','Slower than easy. Fresh legs matter more than pace.',1],
+  ['run-long','Long easy run','45–75 min','Easy the whole way. Time on feet, not speed.',1],
+  ['run-runwalk','Run/walk intervals','1 min run, 2 min walk × 6','Run easy, walk briskly. Shorten the walks as you get fitter.',1],
+  ['run-strides','Strides','4–6 × 20 s','Smooth and quick, not a sprint. Walk back between each.',1],
+  ['run-drills','Running drills','2 × 20 m each','A-skips, high knees and butt kicks. Tall posture, light feet.',1],
+  ['run-tempo','Tempo run','15–20 min','Comfortably hard: you can say a few words, not chat.',1],
+  ['run-fartlek','Fartlek','20 min with 30–60 s surges','Surge to a lamp post or tree, then jog until you recover.',1],
+  ['run-hills','Hill repeats','6 × 60 s uphill','Strong effort up, short quick steps; walk or jog back down.',1],
+  ['run-brisk','Brisk walk','30–45 min','Arms swinging, pace where talking is a little harder.',1],
+  ['run-ruck','Pack walk (rucking)','45–90 min, 8–10 kg pack','Hip belt on, stand tall, steady pace. Builds trek fitness.',1],
+  ['run-incline','Incline treadmill walk','30 min at 8–12% incline','Do not hold the rails; shorten your step on steep settings.',1],
+  ['run-stairs','Stair climbs','10 × 1 flight','Drive through the whole foot; walk down carefully.',1],
+  ['run-hike','Hike on trails','60–120 min','Uneven ground and hills. Bring water and something to eat.',1],
+  ['run-easywalk','Easy walk','20–30 min','Relaxed pace. Good for recovery on a tired day.',1]]
 };
 var LIBMAP={}; LIB_CATS.forEach(function(c){ LIB[c[0]].forEach(function(x){ LIBMAP[x[0]]={id:'L:'+x[0],n:x[1],sr:x[2],cue:x[3],nw:!!x[4],cat:c[0]} }) });
 function libEx(id,sr){ var x=LIBMAP[id]; return x?{id:x.id,n:x.n,sr:sr||x.sr,cue:x.cue,nw:x.nw}:null }
@@ -1311,7 +1329,16 @@ var READY=[
  {id:'mob-morning',cat:'mob',n:'Morning mobility',d:'10 min',e:'A mat',i:'One slow round. Move only as far as feels good.',x:[['mob-catcow','10'],['mob-wgs','5 each side'],['mob-openbook','8 each side'],['mob-deepsquat','60 s'],['mob-downdog','5 breaths'],['mob-ankle','10 each way']]},
  {id:'mob-postrun',cat:'mob',n:'After a run',d:'12 min',e:'A wall',i:'Hold each stretch and breathe slowly. A mild pull, never pain.',x:[['mob-calf','45 s each side'],['mob-hamstring','45 s each side'],['mob-hipflexor','45 s each side'],['mob-quad','45 s each side'],['mob-fig4','45 s each side'],['mob-child','60 s']]},
  {id:'mob-hips',cat:'mob',n:'Hips and lower back',d:'15 min',e:'A mat and a wall',i:'Longer holds for tight hips and a stiff lower back.',x:[['mob-9090','8 each side'],['mob-pigeon','60 s each side'],['mob-couch','60 s each side'],['mob-supine-twist','45 s each side'],['cal-glute-bridge','2 × 12'],['mob-child','60 s']]},
- {id:'mob-shift',cat:'mob',n:'After a long shift',d:'10 min',e:'No equipment',i:'For tired legs and a stiff back after a 12.5-hour shift. Gentle only.',x:[['mob-neck','5 each way'],['mob-doorway','45 s'],['mob-openbook','6 each side'],['mob-catcow','8'],['mob-legs-wall','3 min'],['mob-supine-twist','45 s each side']]}
+ {id:'mob-shift',cat:'mob',n:'After a long shift',d:'10 min',e:'No equipment',i:'For tired legs and a stiff back after a 12.5-hour shift. Gentle only.',x:[['mob-neck','5 each way'],['mob-doorway','45 s'],['mob-openbook','6 each side'],['mob-catcow','8'],['mob-legs-wall','3 min'],['mob-supine-twist','45 s each side']]},
+ {id:'run-start',cat:'run',n:'Run/walk starter',d:'25 min',e:'Running shoes',i:'For building up to continuous running. When it feels easy, run 2 min and walk 1.',x:[['run-warmwalk','5 min'],['run-runwalk','1 min run, 2 min walk × 6'],['run-cooldown','5 min']]},
+ {id:'run-easy',cat:'run',n:'Easy run with strides',d:'40 min',e:'Running shoes',i:'Keep the run easy and conversational. The strides wake the legs up without making the session hard.',x:[['run-warmwalk','5 min'],['run-easy','25 min'],['run-strides','4 × 20 s'],['run-cooldown','5 min'],['mob-calf','45 s each side']]},
+ {id:'run-hills',cat:'run',n:'Hill repeats',d:'35 min',e:'A steady hill of 1–2 minutes',i:'Strength for trek climbs. Push the uphills, recover fully on the way down.',x:[['run-easy','10 min warm-up jog'],['run-drills','2 × 20 m each'],['run-hills','6 × 60 s uphill'],['run-cooldown','5 min']]},
+ {id:'run-tempo',cat:'run',n:'Tempo run',d:'40 min',e:'Running shoes',i:'Builds the pace you can hold for longer. Only once a week, on a home week.',x:[['run-easy','10 min warm-up jog'],['run-tempo','15–20 min'],['run-easy','10 min cool-down jog'],['mob-hipflexor','45 s each side']]},
+ {id:'run-fartlek',cat:'run',n:'Fartlek',d:'30 min',e:'Running shoes',i:'Playful speed work: surge when you feel like it, jog until you recover.',x:[['run-warmwalk','5 min'],['run-fartlek','20 min with 30–60 s surges'],['run-cooldown','5 min']]},
+ {id:'walk-brisk',cat:'run',n:'Brisk walk',d:'40 min',e:'Walking shoes',i:'Good on a work swing or a tired day. Pick up the pace for the middle 20 minutes.',x:[['run-easywalk','10 min'],['run-brisk','20 min'],['run-cooldown','10 min']]},
+ {id:'walk-trek',cat:'run',n:'Trek training walk',d:'75 min',e:'Backpack with 8–10 kg, hills or stairs',i:'Practise for trek days: the pack, the hills and long time on your feet.',x:[['run-warmwalk','10 min'],['run-ruck','45–60 min, 8–10 kg pack'],['run-stairs','10 × 1 flight'],['mob-calf','45 s each side'],['mob-hipflexor','45 s each side']]},
+ {id:'walk-incline',cat:'run',n:'Incline treadmill walk',d:'35 min',e:'A treadmill',i:'Hill fitness when you cannot get outside. Build the incline gradually.',x:[['run-warmwalk','5 min'],['run-incline','25 min at 8–12% incline'],['run-cooldown','5 min']]},
+ {id:'walk-shift',cat:'run',n:'Easy walk after a shift',d:'25 min',e:'Walking shoes',i:'Loosens tired legs after a long shift without adding fatigue.',x:[['run-easywalk','20 min'],['mob-calf','45 s each side'],['mob-hamstring','45 s each side']]}
 ];
 var WCATS=LIB_CATS.concat([['quick','Quick sessions'],['yoga','Yoga']]);
 function wcatLabel(c){ var x=WCATS.filter(function(y){return y[0]===c})[0]; return x?x[1]:'My workout' }
