@@ -3,25 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!--gh-->
+<title>Gym Guide &amp; Tracker</title>
 <meta name="theme-color" content="#D1400E">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="icons/icon.svg">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;padding:0}img{max-width:100%}[hidden]{display:none!important}</style>
-<!-- Cross-device sync (GitHub version only). The anon key is public by design; row-level security keeps each person's rows private. -->
+<!-- Cross-device sync. The anon key is public by design; row-level security keeps each person's rows private. -->
 <script src="vendor/supabase.js"></script>
 <script>window.GT_SYNC={url:'https://fwjcifvjfdbjthgybrsc.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ3amNpZnZqZmRianRoZ3licnNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5MzEyOTksImV4cCI6MjExMDUwNzI5OX0.t2PFUg_1FazfrruLOZyQ-SAdvKSpofRVlVZLzxg9eF4'};</script>
-<!--/gh-->
 </head>
 <body>
-<!--page-->
-<title>Gym Guide & Tracker</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><!-- loaded without holding up the app, which matters on a weak signal -->
 <style>
 /* Layout: phone-first single column. One session per screen, bottom tab bar, big tap targets for use between sets.
    Concrete greys with a cool bias; signal orange for gym days, teal for at-work days.
@@ -154,8 +150,8 @@ h3{font:600 13px/1.2 var(--body); text-transform:uppercase; letter-spacing:.08em
 
 .sess{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px}
 .sess header{display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap}
-.sess .row{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; padding:8px 0; border-top:1px solid var(--line)}
-.sess .row .sr{font:700 20px/1.1 var(--display); color:var(--mode); font-variant-numeric:tabular-nums; white-space:nowrap}
+.sess .row{display:grid; grid-template-columns:minmax(0,1fr) fit-content(60%); gap:4px 12px; padding:8px 0; border-top:1px solid var(--line)}
+.sess .row .sr{font:700 20px/1.1 var(--display); color:var(--mode); font-variant-numeric:tabular-nums}
 .sess .row .cue{grid-column:1/-1; font-size:14px; color:var(--muted); line-height:1.3}
 .sess.work{--mode:var(--work)}
 ul.plain{margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px}
@@ -251,7 +247,7 @@ nav.tabs a[aria-current="page"]{color:var(--ink); background:var(--surface2); bo
 <script>
 (function(){
 'use strict';
-var APP_VERSION='2.19.0';
+var APP_VERSION='2.20.0';
 
 /* ---------- dates ---------- */
 function pad(n){return String(n).padStart(2,'0')}
@@ -340,16 +336,56 @@ var PRESETS={
 };
 var COLOR_KEYS=[['accent','Main colour (gym days, buttons, active tab)'],['work','At-work colour'],['bg','Background'],['surface','Cards'],['ink','Text']];
 
+// Settings and logs can come from this device, the cloud or a restored backup, and one value of the wrong shape is enough
+// to stop a tab from opening. So check them here: repair or drop what is wrong, and keep fields this version does not know.
+var SPOTIFY=/^(https:\/\/open\.spotify\.com\/|https:\/\/spotify\.link\/|spotify:)/, HEX=/^#([0-9a-f]{3}|[0-9a-f]{6})$/i;
+var STATUS={done:'Done',short:'Shortened',skip:'Skipped'};
+function isObj(o){return !!o&&typeof o==='object'&&!Array.isArray(o)}
+function txt(v,d){return typeof v==='string'||typeof v==='number'?String(v):(d||'')}
+function txtList(a,d){return Array.isArray(a)?a.map(function(v){return txt(v)}).filter(Boolean):d.slice()}
+function exList(a){
+  return (Array.isArray(a)?a:[]).filter(function(e){return isObj(e)&&txt(e.id)&&txt(e.n)})
+    .map(function(e){return Object.assign({},e,{id:txt(e.id),n:txt(e.n),sr:txt(e.sr),cue:txt(e.cue),nw:!!e.nw})});
+}
+function session(s,name){return Object.assign({},s,{name:txt(s.name,name),dur:txt(s.dur),ex:exList(s.ex)})}
 function normalize(c){
-  var o=clone(DEFAULT); if(!c||typeof c!=='object') return o;
+  var o=clone(DEFAULT); if(!isObj(c)) c={};
   ['name','start','weeks','week','routines','cardio','recovery','focus','theme','preset','mode','u','music','rest','autoRest','sound','soundType','volume','countdown','voice','myWorkouts'].forEach(function(k){ if(c[k]!==undefined) o[k]=c[k] });
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(o.start)) o.start=DEFAULT.start;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(o.start)||fmt(parse(o.start))!==o.start) o.start=DEFAULT.start;
   o.weeks=Math.min(12,Math.max(2,parseInt(o.weeks,10)||12));
   if(!Array.isArray(o.week)||o.week.length!==7) o.week=DEFAULT.week.slice();
-  if(!o.routines||typeof o.routines!=='object') o.routines=clone(DEFAULT.routines);
-  ['run','long','walk'].forEach(function(k){ if(!o.cardio[k]) o.cardio[k]=clone(DEFAULT.cardio[k]) });
-  if(!Array.isArray(o.focus)||!o.focus.length) o.focus=DEFAULT.focus.slice();
-  if(!Array.isArray(o.myWorkouts)) o.myWorkouts=[];
+  if(!isObj(o.routines)) o.routines=clone(DEFAULT.routines);
+  Object.keys(o.routines).forEach(function(k){var r=o.routines[k];
+    if(!isObj(r)||!isObj(r.gym)){delete o.routines[k]; return}
+    r.gym=session(r.gym,'Untitled routine'); if(isObj(r.work)) r.work=session(r.work,r.gym.name+' (at work)'); else delete r.work});
+  if(!isObj(o.cardio)) o.cardio={};
+  ['run','long','walk'].forEach(function(k){var d=DEFAULT.cardio[k], c=isObj(o.cardio[k])?o.cardio[k]:d, t=txtList(c.targets,d.targets);
+    o.cardio[k]=Object.assign({},c,{name:txt(c.name,d.name),tips:txt(c.tips),targets:t.length?t:d.targets.slice()})});
+  if(!isObj(o.recovery)) o.recovery=clone(DEFAULT.recovery);
+  o.recovery.name=txt(o.recovery.name,DEFAULT.recovery.name); o.recovery.tips=txt(o.recovery.tips); o.recovery.items=txtList(o.recovery.items,DEFAULT.recovery.items);
+  o.week=o.week.map(function(k){return o.routines[k]||o.cardio[k]||k==='rec'?k:'rest'});
+  o.focus=txtList(o.focus,DEFAULT.focus); if(!o.focus.length) o.focus=DEFAULT.focus.slice();
+  o.myWorkouts=(Array.isArray(o.myWorkouts)?o.myWorkouts:[]).filter(function(w){return isObj(w)&&txt(w.id)&&txt(w.name)})
+    .map(function(w){return Object.assign({},w,{id:txt(w.id),name:txt(w.name),d:txt(w.d),ex:exList(w.ex)})});
+  if(o.theme&&!(isObj(o.theme)&&COLOR_KEYS.every(function(k){return HEX.test(o.theme[k[0]])}))){o.theme=null; o.preset='original'}
+  o.name=txt(o.name,DEFAULT.name); if(!SPOTIFY.test(o.music)) o.music='';
+  if(o.u!==undefined) o.u=+o.u||0;
+  return o;
+}
+function cleanDay(l){
+  if(!isObj(l)) return null;
+  var o=Object.assign({},l), ex={};
+  if(!STATUS[o.status]) delete o.status;
+  if(o.mode!=='gym'&&o.mode!=='work') delete o.mode;
+  ['minutes','km','notes'].forEach(function(k){ if(o[k]!==undefined) o[k]=txt(o[k]) });
+  if(isObj(o.ex)) Object.keys(o.ex).forEach(function(id){var s=o.ex[id]; if(isObj(s)){ex[id]=Object.assign({},s); if(s.w!==undefined) ex[id].w=txt(s.w)}});
+  if(o.ex!==undefined) o.ex=ex;
+  if(o.x!==undefined) o.x=(Array.isArray(o.x)?o.x:[]).filter(function(e){return isObj(e)&&txt(e.k)}).map(function(e){return Object.assign({},e,{k:txt(e.k),n:txt(e.n),c:txt(e.c),m:+e.m||0})});
+  if(o._u!==undefined) o._u=+o._u||0;
+  return o;
+}
+function cleanLogs(all){
+  var o={}; if(isObj(all)) Object.keys(all).forEach(function(d){var l=/^\d{4}-\d{2}-\d{2}$/.test(d)?cleanDay(all[d]):null; if(l) o[d]=l});
   return o;
 }
 var CFG_LS='gymcfg.v1', cfg;
@@ -363,8 +399,8 @@ function clamp(s){return s<S()?S():(s>E()?E():s)}
 // Maps week w of the program onto a list of stages, so a 4-week program still builds from first to last stage.
 function stageOf(list,w){var L=list.length; if(!L) return ''; if(cfg.weeks<=1||L===1) return list[0]; return list[Math.round((w-1)*(L-1)/(cfg.weeks-1))]}
 function names(){
-  var m={}; Object.keys(cfg.routines).forEach(function(k){var r=cfg.routines[k];
-    (r.gym.ex||[]).forEach(function(e){m[e.id]=e.n}); (r.work&&r.work.ex||[]).forEach(function(e){m[e.id]=e.n+' (at work)'})});
+  var m={}; [DEFAULT.routines,cfg.routines].forEach(function(rs){Object.keys(rs).forEach(function(k){var r=rs[k]; // the originals first, so their lifts keep a name once deleted
+    r.gym.ex.forEach(function(e){m[e.id]=e.n}); (r.work&&r.work.ex||[]).forEach(function(e){m[e.id]=e.n+' (at work)'})})});
   Object.keys(LIBMAP).forEach(function(k){ if(!m[LIBMAP[k].id]) m[LIBMAP[k].id]=LIBMAP[k].n });
   return m;
 }
@@ -391,130 +427,175 @@ function sessOf(p,l){return p.weights?p.r[modeOf(p,l)]:null}
 var LS='gymlog.v1';
 var state={tab:'today',sel:clamp(TODAY),ptab:'routines',gtab:'gym',edit:null};
 state.logs={};
-try{var raw=localStorage.getItem(LS); if(raw) state.logs=JSON.parse(raw)||{}}catch(e){}
+try{var raw=localStorage.getItem(LS); if(raw) state.logs=cleanLogs(JSON.parse(raw))}catch(e){}
 function persistLocal(){try{localStorage.setItem(LS,JSON.stringify(state.logs))}catch(e){}}
 function L(date){return state.logs[date]||{}}
 function W(date){return state.logs[date]||(state.logs[date]={})}
 function hasContent(l){return !!(l&&(l.status||l.minutes||l.km||l.notes||(l.x&&l.x.length)||(l.ex&&Object.keys(l.ex).length)))}
 
-var db=null, col=null, cfgDoc=null, dirty={}, ver={}, timers={}, queues={}, firstReal=false, loadTimer=null, syncMode='local';
+var dirty={}, ver={}, timers={}, queues={};
 var cfgVer=0, cfgSaved=0, cfgTimer=null, cfgQueue=Promise.resolve();
-function setSync(m){
-  syncMode=m||syncMode; var el=document.getElementById('sync'); if(!el) return;
+function setSync(){
+  var el=document.getElementById('sync'); if(!el) return;
   var pending=Object.keys(dirty).length>0||cfgVer!==cfgSaved;
-  if(!col&&sbOn()){el.textContent=sbStatus==='error'?'Offline. Will sync when you are back online.':(pending||sbStatus==='busy')?'Syncing…':'Synced'; return}
-  var t = syncMode==='error'?'Could not save to the cloud. Kept on this device.'
-        : syncMode==='local'?'Saved on this device'
-        : syncMode==='slow'?'Cloud is slow to answer. Showing saved data.'
-        : pending?'Saving…':'Saved';
-  el.textContent=t;
+  el.textContent=!sbOn()?(!sbWaiting()?'Saved on this device':navigator.onLine===false?'Offline. Will sync when you are back online.':'Syncing…')
+    :sbStatus==='error'?'Offline. Will sync when you are back online.':(pending||sbStatus==='busy')?'Syncing…':'Synced';
 }
 function touch(date){
-  if(state.logs[date]) state.logs[date]._u=Date.now();
+  if(state.logs[date]) state.logs[date]._u=stamp();
   ver[date]=(ver[date]||0)+1; dirty[date]=true; persistLocal(); setSync();
   clearTimeout(timers[date]); timers[date]=setTimeout(function(){flush(date)},700);
 }
 function flush(date){
-  if(!col&&sbOn()){pushLog(date); return}
-  if(!col){delete dirty[date]; setSync('local'); return}
-  var v=ver[date], data=JSON.parse(JSON.stringify(state.logs[date]||{})); data.date=date;
-  queues[date]=(queues[date]||Promise.resolve()).then(function(){return col.doc('d-'+date).set(data)}).then(function(){
-    if(ver[date]===v) delete dirty[date]; setSync(syncMode==='error'?'ok':undefined);
-  },function(){setSync('error')});
+  if(sbOn()) pushLog(date); else {delete dirty[date]; setSync()}
 }
 function saveCfg(){
-  cfgVer++; cfg.u=Date.now(); try{localStorage.setItem(CFG_LS,JSON.stringify(cfg))}catch(e){}
+  cfgVer++; cfg.u=stamp(); try{localStorage.setItem(CFG_LS,JSON.stringify(cfg))}catch(e){}
   setSync(); clearTimeout(cfgTimer);
   cfgTimer=setTimeout(function(){
-    if(!cfgDoc&&sbOn()){pushCfg(); return}
-    if(!cfgDoc){cfgSaved=cfgVer; setSync('local'); return}
-    var v=cfgVer, body={json:JSON.stringify(cfg)};
-    cfgQueue=cfgQueue.then(function(){return cfgDoc.set(body)}).then(function(){cfgSaved=Math.max(cfgSaved,v); setSync(syncMode==='error'?'ok':undefined)},function(){setSync('error')});
+    if(sbOn()) pushCfg(); else {cfgSaved=cfgVer; setSync()}
   },600);
 }
 function typing(){var a=document.activeElement; return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT')}
-function startDb(){
-  try{
-    if(!window.claude||!window.claude.use){setSync('local');return}
-    window.claude.use('db').then(function(d){
-      if(!d){setSync('local');return}
-      db=d; col=db.collection('logs'); cfgDoc=db.collection('settings').doc('cfg'); setSync('ok');
-      loadTimer=setTimeout(function(){setSync('slow')},10000);
-      col.onSnapshot(function(snap){
-        clearTimeout(loadTimer); var seen={};
-        snap.docs.forEach(function(d){
-          if(d.id.indexOf('d-')!==0) return; var date=d.id.slice(2); seen[date]=1;
-          if(!dirty[date]) state.logs[date]=JSON.parse(JSON.stringify(d.data()||{}));
-        });
-        if(!snap.metadata.fromCache && !firstReal){
-          firstReal=true;
-          Object.keys(state.logs).forEach(function(date){ if(!seen[date]&&hasContent(state.logs[date])) touch(date) });
-        }
-        persistLocal(); setSync('ok'); if(!typing()&&!state.edit) render();
-      },function(){setSync('error')});
-      var cfgFirst=false;
-      cfgDoc.onSnapshot(function(snap){
-        var real=!(snap.metadata&&snap.metadata.fromCache);
-        if(snap.exists){
-          if(cfgVer===cfgSaved){
-            try{var c=JSON.parse(snap.data().json||'null'); if(c){cfg=normalize(c); try{localStorage.setItem(CFG_LS,JSON.stringify(cfg))}catch(e){} applyTheme(); state.sel=clamp(state.sel); if(!typing()&&!state.edit) render()}}catch(e){}
-          }
-        } else if(real&&!cfgFirst){ saveCfg() } // first visit after the update: store this device's setup in the cloud
-        if(real) cfgFirst=true;
-      },function(){setSync('error')});
-    },function(){setSync('local')});
-  }catch(e){setSync('local')}
-}
+// True while the screen holds text that is not saved until a button is pressed, which redrawing it would wipe.
+function editing(){return !!state.musicEdit||(state.tab==='plan'&&(!!state.edit||state.ptab==='cardio'))}
 
-/* ---------- cross-device sync with Supabase (GitHub version) ---------- */
-var SB=null, sbUser=null, sbStatus='ok', lastSync=0, pulling=false;
+/* ---------- cross-device sync with Supabase ---------- */
+var SB=null, sbUser=null, sbStatus='ok', lastSync=0, pulling=false, joining=false, news=false;
 function sbOn(){return !!(SB&&sbUser)}
+// Signed in, but the session is not confirmed yet: starting up, or opened offline.
+function sbWaiting(){try{return !!(SB&&!sbUser&&localStorage.getItem(SB.auth.storageKey))}catch(e){return false}}
 function sbMark(s){sbStatus=s; setSync()}
-function pushLog(date){
-  var v=ver[date], data=clone(state.logs[date]||{});
+// The cloud copy this device last saw: {uid, logs, plan, k14}, with all set once every day has been seen. Comparing both
+// sides with it shows which one changed what, so edits made on two devices are combined. Only where both changed the same
+// thing does one replace the other: the device used last on that day (or, for settings, last changed) wins.
+// join is set until the first sync after signing in: 'new' on a device that was never signed in, 'switch' for another account.
+var BASE_LS='gt-base.v1', base=lsJ(BASE_LS); if(!isObj(base.logs)) base.logs={};
+var DAY=['_u','x','k'], PLAN=['u','myWorkouts','id'], K14S=['_u']; // time stamp, list to match up item by item, its key
+function stamp(){return Date.now()+Math.random()} // the fraction keeps edits made on two devices in the same millisecond apart
+function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+function merge3(b,l,r,mine){ // base, this device, the cloud; mine = this device has the more recent edit
+  if(same(l,b)) return r;
+  if(same(r,b)||same(l,r)) return l;
+  if(!isObj(l)||!isObj(r)) return mine?l:r;
+  var o={}; if(!isObj(b)) b={};
+  Object.keys(Object.assign({},r,l)).forEach(function(k){var v=merge3(b[k],l[k],r[k],mine); if(v!==undefined) o[k]=v});
+  return o;
+}
+// Returns [the copy to use, true if the cloud needs it].
+function settle(b,l,r,t){
+  var s=t[0], f=t[1], lu=l[s]||0, ru=r[s]||0, bu=b&&b[s]||0;
+  if(lu===ru) return [l,false];
+  if(!b||lu===bu||ru<=bu) return lu>ru?[l,true]:[r,false];
+  function open(o){
+    o=Object.assign({},o); delete o[s]; Object.keys(o).forEach(function(k){if(o[k]==='') delete o[k]});
+    if(f){var m={}; (o[f]||[]).forEach(function(e){m[e[t[2]]]=e}); o[f]=m}
+    return o;
+  }
+  var m=merge3(open(b),open(l),open(r),lu>ru); if(same(m,open(r))) return [r,false];
+  if(f) m[f]=Object.keys(m[f]).map(function(k){return m[f][k]});
+  m[s]=Math.max(lu,ru)+1+Math.random(); return [m,true]; // a fraction, so two devices merging at once cannot end up with equal stamps
+}
+function mergeDay(d,rem){ // true if the cloud needs this device's copy
+  var loc=state.logs[d], got;
+  if(!rem){got=!!loc&&(hasContent(loc)||!!loc.mode); if(!got) delete dirty[d]; return got}
+  got=!loc||base.join==='switch'?[rem,false]:settle(base.join?{}:base.logs[d]||(base.all?{}:null),loc,rem,DAY);
+  if(got[0]!==loc){state.logs[d]=got[0]; news=true}
+  base.logs[d]=clone(rem); if(!got[1]) delete dirty[d];
+  return got[1];
+}
+function mergeCfg(rd){
+  if(!isObj(rd)||!isObj(rd.plan)) return true;
+  var rem=normalize(rd.plan), rk=isObj(rd.k14)?rd.k14:{}, lk=k14get(), j=base.join, got; rem.u=+rd.u||0;
+  // After signing in the account's plan wins over the one on the device, unless it is still the untouched default (u=1).
+  got=j&&(rem.u>1||!(cfg.u>1))?[rem,false]:settle(base.plan,cfg,rem,PLAN);
+  var mine=j==='new'&&got[0]===rem?cfg.myWorkouts.filter(function(w){return !rem.myWorkouts.some(function(v){return v.id===w.id})}):[]; // workouts built here before signing in
+  if(mine.length) got=[Object.assign({},rem,{myWorkouts:rem.myWorkouts.concat(mine),u:Math.max(rem.u,cfg.u||0)+1}),true];
+  if(got[0]!==cfg){cfg=normalize(got[0]); try{localStorage.setItem(CFG_LS,JSON.stringify(cfg))}catch(e){} applyTheme(); state.sel=clamp(state.sel); news=true}
+  base.plan=clone(rem); if(!got[1]) cfgSaved=cfgVer;
+  var gk=j==='switch'?[rk,false]:settle(j?{}:base.k14,lk,rk,K14S);
+  if(gk[0]!==lk){k14set(gk[0]); news=true}
+  base.k14=clone(rk);
+  return got[1]||gk[1];
+}
+function sbDone(pulled){
+  persistLocal(); lsS(BASE_LS,base); lastSync=Date.now(); sbMark('ok');
+  if((news||(pulled===true&&state.tab==='setup'))&&!typing()&&!editing()){news=false; render()}
+}
+// Saving reads the cloud copy first (unless a pull just did), so a change made elsewhere is merged and not overwritten.
+// The row is written only if it still has the time stamp that was read (seen; null if there was no row). If another
+// device saved in between, nothing is written and this device reads and merges again.
+function putRow(table,key,data,seen,force){
+  var row={data:data,updated_at:new Date().toISOString()}, q;
+  if(force) q=SB.from(table).upsert(Object.assign(row,key),{onConflict:Object.keys(key).join(',')});
+  else if(seen){q=SB.from(table).update(row).eq('updated_at',seen); Object.keys(key).forEach(function(k){q=q.eq(k,key[k])})}
+  else q=SB.from(table).insert(Object.assign(row,key));
+  return q.select('updated_at').then(function(r){
+    if(r.error&&r.error.code==='23505') return false; // the row was added in the meantime
+    if(r.error) throw r.error; return !!force||r.data.length>0;
+  });
+}
+// read gets the row, merge returns true if the cloud needs this device's copy. If a save is turned down although the row
+// has not changed since (tried is the time stamp used then), save without the check rather than never.
+function syncRow(uid,read,merge,write,seen,tries,tried){
+  function mine(){if(!sbUser||sbUser.id!==uid) throw new Error('signed out')}
+  return Promise.resolve(seen!==undefined||read().then(function(r){
+    if(r.error) throw r.error; mine(); seen=r.data?r.data.updated_at:null; return merge(r.data&&r.data.data);
+  })).then(function(need){
+    if(!need) return; mine();
+    return write(seen,!!tried&&tried===seen).then(function(ok){
+      if(ok) return; if(tries>=6) throw new Error('busy');
+      return new Promise(function(go){setTimeout(go,100+Math.random()*400)}).then(function(){mine(); return syncRow(uid,read,merge,write,undefined,(tries||0)+1,seen)});
+    });
+  });
+}
+function pushLog(date,seen){
+  var uid=sbUser.id;
   queues[date]=(queues[date]||Promise.resolve()).then(function(){
-    return SB.from('logs').upsert({user_id:sbUser.id,day:date,data:data,updated_at:new Date().toISOString()},{onConflict:'user_id,day'});
-  }).then(function(r){ if(r&&r.error) throw r.error; if(ver[date]===v) delete dirty[date]; lastSync=Date.now(); sbMark('ok') },function(){sbMark('error')})
-    .catch(function(){sbMark('error')});
+    return syncRow(uid,function(){return SB.from('logs').select('data,updated_at').eq('day',date).maybeSingle()},
+      function(d){return mergeDay(date,d?cleanDay(d)||{}:null)},
+      function(seen,force){
+        var v=ver[date], l=W(date), data; if(!l._u) l._u=1; data=clone(l);
+        return putRow('logs',{user_id:uid,day:date},data,seen,force).then(function(ok){ if(ok){base.logs[date]=data; if(ver[date]===v) delete dirty[date]} return ok });
+      },seen);
+  }).then(sbDone).catch(function(){sbMark('error')});
 }
-function pushCfg(){
-  var v=cfgVer, body={plan:clone(cfg),k14:k14get(),u:cfg.u||Date.now()};
+function pushCfg(seen){
+  var uid=sbUser.id;
   cfgQueue=cfgQueue.then(function(){
-    return SB.from('settings').upsert({user_id:sbUser.id,data:body,updated_at:new Date().toISOString()},{onConflict:'user_id'});
-  }).then(function(r){ if(r&&r.error) throw r.error; cfgSaved=Math.max(cfgSaved,v); lastSync=Date.now(); sbMark('ok') })
-    .catch(function(){sbMark('error')});
+    return syncRow(uid,function(){return SB.from('settings').select('data,updated_at').maybeSingle()},mergeCfg,
+      function(seen,force){
+        if(!cfg.u) cfg.u=1; var v=cfgVer, body=clone({plan:cfg,k14:k14get(),u:cfg.u});
+        return putRow('settings',{user_id:uid},body,seen,force).then(function(ok){ if(ok){base.plan=body.plan; base.k14=body.k14; cfgSaved=Math.max(cfgSaved,v)} return ok });
+      },seen);
+  }).then(sbDone).catch(function(){sbMark('error')});
 }
-// Two-way merge: for each day the most recent edit wins (by its _u timestamp).
 function pull(){
-  if(!sbOn()||pulling) return; pulling=true; sbMark('busy');
-  Promise.all([SB.from('logs').select('day,data'),SB.from('settings').select('data').maybeSingle()]).then(function(res){
-    var lr=res[0], sr=res[1]; if(lr.error) throw lr.error; if(sr.error) throw sr.error;
-    var remote={}, changed=false;
-    (lr.data||[]).forEach(function(r){ if(/^\d{4}-\d{2}-\d{2}$/.test(r.day)) remote[r.day]=r.data||{} });
-    Object.keys(remote).forEach(function(d){ if(dirty[d]) return; var loc=state.logs[d];
-      if(!loc||(remote[d]._u||0)>(loc._u||0)){state.logs[d]=remote[d]; changed=true} });
-    Object.keys(state.logs).forEach(function(d){ var loc=state.logs[d], rem=remote[d];
-      if(!hasContent(loc)&&!loc.mode) return;
-      if(!rem||(loc._u||0)>(rem._u||0)||dirty[d]){ if(!loc._u) loc._u=1; ver[d]=(ver[d]||0)+1; dirty[d]=true; pushLog(d) } });
-    var rd=sr.data&&sr.data.data;
-    if(rd&&rd.plan&&(rd.u||0)>(cfg.u||0)&&cfgVer===cfgSaved){
-      cfg=normalize(rd.plan); cfg.u=rd.u; try{localStorage.setItem(CFG_LS,JSON.stringify(cfg))}catch(e){}
-      if(rd.k14&&typeof rd.k14==='object') k14set(rd.k14); applyTheme(); state.sel=clamp(state.sel); changed=true;
-    } else if(!rd||(cfg.u||0)>(rd.u||0)) pushCfg();
-    persistLocal(); lastSync=Date.now(); pulling=false; sbMark('ok');
-    if((changed||state.tab==='setup')&&!typing()&&!state.edit) render();
-  }).catch(function(){pulling=false; sbMark('error')});
+  if(!sbOn()||pulling) return; pulling=true; sbMark('busy'); var uid=sbUser.id;
+  Promise.all([SB.from('logs').select('day,data,updated_at'),SB.from('settings').select('data,updated_at').maybeSingle()]).then(function(res){
+    var lr=res[0], sr=res[1], rows={}, at={}, remote; if(lr.error) throw lr.error; if(sr.error) throw sr.error;
+    if(!sbUser||sbUser.id!==uid) return;
+    (lr.data||[]).forEach(function(r){rows[r.day]=r.data; at[r.day]=r.updated_at}); remote=cleanLogs(rows);
+    Object.keys(Object.assign({},state.logs,remote)).forEach(function(d){
+      if(mergeDay(d,remote[d])){ver[d]=(ver[d]||0)+1; dirty[d]=true; pushLog(d,at[d]||null)} });
+    if(mergeCfg(sr.data&&sr.data.data)) pushCfg(sr.data?sr.data.updated_at:null);
+    delete base.join; base.all=true; sbDone(true);
+  }).catch(function(){sbMark('error')}).then(function(){pulling=false; if(sbUser&&sbUser.id!==uid) pull()});
 }
+function sbSetUser(u){ // true if this signed in or out
+  var was=!!sbUser; sbUser=u;
+  if(u&&base.uid!==u.id){base={uid:u.id,logs:{},join:base.uid?'switch':joining?'new':undefined}; lsS(BASE_LS,base)}
+  if(!was&&u) pull();
+  return was!==!!u;
+}
+// Give up on a request after 20 s. One that never gets an answer on a weak signal would otherwise block syncing until a restart.
+function sbFetch(url,o){var c=new AbortController(); setTimeout(function(){c.abort()},20000); return fetch(url,Object.assign({},o,{signal:o&&o.signal||c.signal}))}
 function startSync(){
   try{
-    if(window.claude||!window.supabase||!window.GT_SYNC) return;
-    SB=window.supabase.createClient(window.GT_SYNC.url,window.GT_SYNC.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-    SB.auth.getSession().then(function(r){ var s=r&&r.data&&r.data.session; if(s&&!sbUser){sbUser=s.user; pull()} if(!typing()) render() });
-    SB.auth.onAuthStateChange(function(ev,session){
-      var was=!!sbUser; sbUser=session?session.user:null;
-      if(!was&&sbUser) pull();
-      if(was!==!!sbUser&&!typing()) render(); setSync();
-    });
+    if(!window.supabase||!window.GT_SYNC) return;
+    SB=window.supabase.createClient(window.GT_SYNC.url,window.GT_SYNC.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false},global:{fetch:sbFetch}});
+    SB.auth.getSession().then(function(r){ var s=r&&r.data&&r.data.session; if(s&&!sbUser) sbSetUser(s.user); if(!typing()) render() });
+    SB.auth.onAuthStateChange(function(ev,session){ if(sbSetUser(session?session.user:null)&&!typing()) render(); setSync() });
     document.addEventListener('visibilitychange',function(){ if(!document.hidden) pull() });
     window.addEventListener('online',pull);
     setInterval(function(){ if(!document.hidden) pull() },120000);
@@ -549,7 +630,7 @@ function sbCreds(){var e=document.getElementById('sb-email'), p=document.getElem
 function sbSignIn(){
   var c=sbCreds(); if(!c.email||!c.password){sbMsg('Enter your email and password.'); return}
   sbMsg('Signing in…');
-  sbBusy(true);
+  sbBusy(true); joining=true;
   SB.auth.signInWithPassword(c).then(function(r){
     sbBusy(false);
     if(r.error) sbMsg(sbErr(r.error));
@@ -569,7 +650,7 @@ function sbChangePw(){
 function sbSignUp(){
   var c=sbCreds(); if(!c.email||c.password.length<6){sbMsg('Enter your email and a password of at least 6 characters.'); return}
   sbMsg('Creating your account…');
-  sbBusy(true);
+  sbBusy(true); joining=true;
   SB.auth.signUp(c).then(function(r){
     sbBusy(false);
     if(r.error) sbMsg(sbErr(r.error));
@@ -628,7 +709,7 @@ function viewToday(){
     +'<div class="mid"><div class="eyebrow">'+esc(dShort(date))+' · Week '+p.week+' of '+cfg.weeks+' · Day '+(p.i+1)+' of '+DAYS()+'</div>'
     +(date!==clamp(TODAY)?'<button class="linkbtn" data-act="today">Jump to today</button>':'')+'</div>'
     +'<button class="iconbtn" data-act="day" data-d="1" aria-label="Next day"'+(date>=E()?' disabled':'')+'>›</button></div>';
-  if(SB&&!sbUser&&!hintOff()) h+='<p class="note">Sign in to keep your workouts in sync on all your devices. <span class="btnrow" style="margin-top:8px"><button class="btnp sm primary" data-act="go-setup">Set up sync</button><button class="btnp sm" data-act="hint-off">Not now</button></span></p>';
+  if(SB&&!sbUser&&!sbWaiting()&&!hintOff()) h+='<p class="note">Sign in to keep your workouts in sync on all your devices. <span class="btnrow" style="margin-top:8px"><button class="btnp sm primary" data-act="go-setup">Set up sync</button><button class="btnp sm" data-act="hint-off">Not now</button></span></p>';
   if(TODAY<S()&&date===S()) h+='<p class="note">Your block starts on '+esc(dLong(S()))+'. This is your first session.</p>';
   if(TODAY>E()&&date===E()) h+='<p class="note">Your '+cfg.weeks+'-week block finished on '+esc(dLong(E()))+'. Start a new one from Setup.</p>';
   h+='<div><div class="eyebrow">'+esc(p.focus)+'</div><h1 class="title">'+esc(title)+'</h1><p class="sub">'+(sess?esc(sess.dur)+(mode==='work'?' · moderate effort, 2–3 reps in reserve':' · keep 2–3 reps in reserve'):esc(p.target))+'</p></div>';
@@ -653,7 +734,7 @@ function viewToday(){
   return h;
 }
 function hintOff(){try{return localStorage.getItem('gt-sync-hint')==='off'}catch(e){return false}}
-function statusChip(l){var m={done:'Done',short:'Shortened',skip:'Skipped'}; return l.status?'<span class="chip" data-v="'+l.status+'">'+m[l.status]+'</span>':'<span class="chip">Planned</span>'}
+function statusChip(l){return l.status?'<span class="chip" data-v="'+l.status+'">'+STATUS[l.status]+'</span>':'<span class="chip">Planned</span>'}
 function viewWeek(){
   var p0=plan(state.sel), w=p0.week, ws=addDays(S(),(w-1)*7);
   var h='<div class="daynav"><button class="iconbtn" data-act="wk" data-d="-1" aria-label="Previous week"'+(w<=1?' disabled':'')+'>‹</button><div class="mid"><div class="eyebrow">'+esc(dShort(ws)+' – '+dShort(addDays(ws,6)))+'</div><h1 class="title" style="margin:2px 0 0;font-size:40px">Week '+w+' of '+cfg.weeks+'</h1></div><button class="iconbtn" data-act="wk" data-d="1" aria-label="Next week"'+(w>=cfg.weeks?' disabled':'')+'>›</button></div>';
@@ -762,7 +843,7 @@ function viewProgress(){
   if(!ids.length) h+='<p class="empty">Log a weight on any exercise in Today and your first and latest numbers show up here.</p>';
   else h+=ids.map(function(id){var a=hist[id], f=a[0], l=a[a.length-1], df=Math.round((l-f)*10)/10; return '<div class="lift"><span>'+esc(NM[id])+'</span><b>'+f+' → '+l+' kg'+(df>0?' <span class="up">+'+df+'</span>':'')+'</b></div>'}).join('');
   h+='</div>';
-  h+='<div class="panel"><h2>Backup</h2><p class="sub">'+(cfgDoc?'Your log and plan are saved to your Claude account.':'Your log and plan are saved on this device.')+' Keep your own copy so you can move it between the Claude page and the GitHub app.</p><div class="btnrow"><button class="btnp" data-act="expjson">Download backup</button><button class="btnp" data-act="expcsv">Download spreadsheet</button><button class="btnp" data-act="cpbk">Copy backup text</button><button class="btnp" data-act="imp">Import backup</button></div><input type="file" id="impfile" accept=".json,application/json" hidden><textarea id="bktext" readonly hidden rows="6" style="width:100%;font:12px monospace"></textarea><p class="sub" id="bkmsg" role="status"></p></div>';
+  h+='<div class="panel"><h2>Backup</h2><p class="sub">'+(sbOn()?'Your log and plan are saved on this device and synced to your account.':'Your log and plan are saved on this device.')+' Download a backup now and then to keep your own copy.</p><div class="btnrow"><button class="btnp" data-act="expjson">Download backup</button><button class="btnp" data-act="expcsv">Download spreadsheet</button><button class="btnp" data-act="cpbk">Copy backup text</button><button class="btnp" data-act="imp">Import backup</button></div><input type="file" id="impfile" accept=".json,application/json" hidden><textarea id="bktext" readonly hidden rows="6" style="width:100%;font:12px monospace"></textarea><p class="sub" id="bkmsg" role="status"></p></div>';
   return h;
 }
 
@@ -810,8 +891,8 @@ var K14=[
  ['KB complex + conditioning (Wk 2)','Complex per side: 3 clean → 3 press → 3 front squat → 3 reverse lunge. 5 rounds per side, 75 s rest.',[['Finisher: EMOM 12 min','Min 1: 15 swings · min 2: 10 burpees · min 3: 30 s plank']]],
  ['Retest + rest','After the warm-up, retest and log against Day 1, then rest the remainder of the day.',[['Max push-ups in one set','Log it'],['Max inverted rows in one set','Log it'],['Two-hand swings in 2 minutes','Log it']]]
 ];
-function k14get(){try{return JSON.parse(localStorage.getItem('k14.v1')||'{}')}catch(e){return {}}}
-function k14set(o){o._u=o._u||Date.now(); try{localStorage.setItem('k14.v1',JSON.stringify(o))}catch(e){}}
+function k14get(){try{var o=JSON.parse(localStorage.getItem('k14.v1')||'{}'); return isObj(o)?o:{}}catch(e){return {}}}
+function k14set(o){o._u=o._u||stamp(); if(!isObj(o.dt)) delete o.dt; try{localStorage.setItem('k14.v1',JSON.stringify(o))}catch(e){}}
 function view14(){
   var st=k14get(), n=0; for(var i=0;i<14;i++) if(st[i]) n++;
   var h='<div><div class="eyebrow">Separate from your main program</div><h1 class="title">14-Day Plan</h1></div>'
@@ -832,13 +913,11 @@ function guideCard(r,work){
 }
 function daysFor(key){return cfg.week.map(function(k,i){return k===key?wd(addDays(S(),i)):null}).filter(Boolean).join(' · ')}
 function viewGuide(){
-  if(state.gtab==='quick'||state.gtab==='yoga') state.gtab='gym';
   var g=state.gtab, h='<div><div class="eyebrow">Reference</div><h1 class="title">Gym Guide</h1></div>';
   h+='<div class="seg" role="group" aria-label="Guide section">'+[['gym','Gym'],['work','At work'],['other','Other']].map(function(t){return '<button data-act="gtab" data-v="'+t[0]+'" aria-pressed="'+(g===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
   var keys=Object.keys(cfg.routines);
   if(g==='gym') h+=keys.map(function(k){return guideCard(cfg.routines[k].gym,false)}).join('')+'<p class="note"><b>'+esc(keys.map(function(k){var d=daysFor(k); return d?d+' '+cfg.routines[k].gym.name:''}).filter(Boolean).join(' · '))+'.</b> Leave 2–3 good reps in reserve on every set. Strength supports the running, so it should not leave you too sore to run.</p>';
   if(g==='work') h+=keys.filter(function(k){return cfg.routines[k].work&&cfg.routines[k].work.ex.length}).map(function(k){return guideCard(cfg.routines[k].work,true)}).join('')+'<p class="note">Needs one kettlebell, a pull-up bar or sturdy rail, and floor space. Swap the closest exercise if something is missing and keep the sets and reps. Exhausted after a 12.5-hour shift: 20–30 minutes or mobility only.</p>';
-  if(g==='quick') h+='<p class="note"><b>Short on time or kit?</b> Pick any one of these. They are not part of the weekly plan, so use them whenever you need a fast session.</p>'+QUICK.map(quickCard).join('');
   if(g==='other'){
     ['run','long','walk'].forEach(function(k){var c=cfg.cardio[k], d=daysFor(k); if(!d) return;
       h+='<section class="sess"><h2>'+esc(d)+' · '+esc(c.name)+'</h2><p class="sub">'+esc(c.tips)+'</p></section>'});
@@ -861,11 +940,6 @@ var QUICK=[
  {n:'9. Kettlebell full body',d:'30 min',e:'One kettlebell',i:'4 rounds, rest 75 s between rounds.',x:[['Goblet squat','10'],['Overhead press','6 each arm'],['Bent-over row','8 each arm'],['Romanian deadlift','10'],['Suitcase carry or hold','30 s each side']]},
  {n:'10. Recovery flow',d:'20 min',e:'No equipment',i:'For tired legs or a heavy work day. Move slowly and breathe.',x:[['Easy walk','8–10 min'],['Cat-cow','10'],['World\'s greatest stretch','5 each side'],['Hip flexor stretch','45 s each side'],['Hamstring stretch','45 s each side'],['Calf stretch','45 s each side'],['Figure-4 glute stretch','45 s each side'],['Child\'s pose','60 s']]}
 ];
-function quickCard(q){
-  return '<section class="sess"><header><h2>'+esc(q.n)+'</h2><span class="eyebrow">'+esc(q.d)+'</span></header>'
-   +'<p class="sub"><b>Needs:</b> '+esc(q.e)+'. '+esc(q.i)+'</p>'+xBtn(q)
-   +q.x.map(function(e){return '<div class="row"><div class="ex-name">'+esc(e[0])+'</div><div class="sr">'+esc(e[1])+'</div></div>'}).join('')+'</section>';
-}
 
 /* ---------- yoga flows ---------- */
 var YOGA=[
@@ -876,13 +950,6 @@ var YOGA=[
  {lv:'Intermediate',n:'Hips and hamstrings for runners',d:'25 min',e:'A mat, a cushion or block',i:'Longer holds. Use your breath to ease deeper, and back off if you feel any pinching.',x:[['Downward-facing dog','8 breaths'],['Low lunge','10 breaths each side'],['Half splits','8 breaths each side'],['Standing forward fold','8 breaths'],['Pigeon pose','10 breaths each side'],['Hip flexor stretch','45 s each side'],['Bridge pose','5 breaths, 3 times'],['Happy baby','8 breaths'],['Supine twist','8 breaths each side'],['Savasana','2 min']]},
  {lv:'Intermediate',n:'Core and balance flow',d:'20 min',e:'A mat',i:'Steady and controlled. Balance poses get easier if you pick a point to look at.',x:[['Plank pose','5 breaths'],['Side plank','5 breaths each side'],['Boat pose','5 breaths, 3 times'],['Warrior II','5 breaths each side'],['Warrior III','5 breaths each side'],['Tree pose','8 breaths each side'],['Chair pose','8 breaths'],['Bridge pose','5 breaths, 3 times'],['Child\'s pose','5 breaths'],['Savasana','2 min']]}
 ];
-function yogaView(){
-  var h='<p class="note"><b>Yoga flows.</b> Not part of the weekly plan. Use them on recovery days, after a run or on a tired work day. One breath is a full breath in and out, roughly 4 to 6 seconds. Never push into pain. Bend your knees whenever you need to.</p>';
-  ['Beginner','Intermediate'].forEach(function(lv){
-    h+='<h2 class="title" style="font-size:28px;margin:14px 0 4px">'+lv+'</h2>'+YOGA.filter(function(y){return y.lv===lv}).map(quickCard).join('');
-  });
-  return h;
-}
 
 /* ---------- how-to pictures ---------- */
 var HOWSEG={T:26,U:14,F:13,TH:18,SH:18,FT:6};
@@ -986,6 +1053,8 @@ var TREK=Object.assign({},WALK1,{t:-82,pk:1,ua:72,fa:2,ua2:112,fa2:42,pol:[-1,-1
     DUNE={t:-68,th:35,sh:86,ft:-18,th2:112,sh2:118,ft2:45,ua:120,fa:30,ua2:50,fa2:-20,sl:18},
     RESTSTEP={t:-80,pk:1,th:45,sh:85,ft:-16,th2:92,sh2:92,ft2:-16,ua:66,fa:-6,ua2:105,fa2:35,sl:16,pol:[1,-6]};
 var HOW=[
+ {k:'frontsquat',re:/^front squat/,n:'Barbell front squat',p:[{ua:10,fa:-150,kb:1},{t:-72,th:12,sh:108,ua:5,fa:-150,kb:1}],s:['Rest the bar on the front of your shoulders, elbows high and pointing forward.','Brace, then sit down between your hips with your chest tall.','Go as deep as you can with your heels down.','Drive up and keep your elbows high.'],tip:'If your wrists hurt, cross your arms over the bar or use a goblet squat.'},
+ {k:'latpulldown',re:/^lat pulldown$/,n:'Lat pulldown',p:[{t:-95,th:0,sh:90,ua:-80,fa:-85,bar:1,rects:[[-11,3,22,5],[8,-9,10,4]],lns:[[1.3,-53,1.3,-66]]},{t:-102,th:0,sh:90,ua:75,fa:-70,bar:1,rects:[[-11,3,22,5],[8,-9,10,4]],lns:[[2.7,-25,1.3,-66]]}],s:['Sit with the pads snug on your thighs and take a grip wider than your shoulders.','Lean back very slightly and pull your shoulders down.','Pull the bar to the top of your chest, driving your elbows down.','Let it rise slowly until your arms are straight.'],tip:'Pull in front of your neck, not behind it, and do not rock backwards.'},
  {k:'hkday',re:/full-day hike|summit hike/,n:'Long day hikes',p:[TREK],s:['Plan the route, check the weather and tell someone your return time.','Start slower than feels natural for the first half hour.','Take a short break every hour: drink, eat, check your feet.','Turn back at your planned time, even if you have not reached the top.'],tip:'As a rough guide, allow an hour for every 5 km plus an hour for every 600 m of climbing. That is without breaks, so add extra.'},
  {k:'hktrail',re:/trail hike|steady trek pace/,n:'Hiking at a steady pace',p:[TREK],s:['Warm up with 10 easy minutes.','Settle into a pace where you can chat.','Shorten your steps on climbs so your effort stays the same.','Drink little and often, and eat something every hour.'],tip:'If you keep having to stop, you are going too fast. Slow and steady gets there first.'},
  {k:'hkhill',re:/^hill hike|timed hill test/,n:'Hiking uphill',p:[TREKUP],s:['Shorten your steps before the hill gets steep.','Put your whole foot down where you can.','Lean slightly forward from your ankles, not your waist.','Keep the same breathing rhythm all the way up.'],tip:'For the timed test, start at a pace you are sure you can hold, then push the last few minutes.'},
@@ -1338,9 +1407,9 @@ function howPanel(h,name){
 function addHow(){
   var els=document.querySelectorAll('#app .ex-name');
   for(var i=0;i<els.length;i++){
-    var el=els[i]; if(el.querySelector('.howbtn,.vidbtn')) continue;
+    var el=els[i]; if(el.querySelector('.howbtn')) continue;
     var h=howFor(el.textContent);
-    if(!h){ var nm=el.textContent.trim(); if(!nm||el.querySelector('.vidbtn')) continue;
+    if(!h){ var nm=el.textContent.trim(); if(!nm||/^minute \d/i.test(nm)) continue; // an EMOM slot, not a move
       var v=document.createElement('a'); v.className='howbtn vidbtn'; v.target='_blank'; v.rel='noopener';
       v.href='https://www.youtube.com/results?search_query='+encodeURIComponent(nm.replace(/\(.*?\)/g,'').trim()+' how to');
       v.textContent='▶ Video'; v.setAttribute('aria-label','Watch a video of '+nm+' on YouTube');
@@ -1350,7 +1419,7 @@ function addHow(){
   }
 }
 function toggleHow(b){
-  var box=b.closest('.ex,.row'); if(!box) return;
+  var box=b.closest('.ex,.row,.librow,.edrow'); if(!box) return;
   var nx=box.nextElementSibling;
   if(nx&&nx.classList.contains('how')){nx.remove(); b.setAttribute('aria-expanded','false'); return}
   var h=null; for(var i=0;i<HOW.length;i++) if(HOW[i].k===b.getAttribute('data-k')) h=HOW[i];
@@ -1382,10 +1451,6 @@ function xSet(date,k,info){
   if(a.length) l.x=a; else delete l.x;
   touch(date);
 }
-function xBtn(q){
-  var k=(q.lv?'y:':'q:')+q.n, on=xHas(TODAY,k);
-  return '<button class="btnp xdone" data-act="xdone" data-k="'+esc(k)+'" data-n="'+esc(q.n)+'" data-c="'+(q.lv?'Yoga':'Quick')+'" data-m="'+(parseInt(q.d,10)||0)+'" aria-pressed="'+on+'">'+(on?'✓ Done today':'Mark done today')+'</button>';
-}
 function xAll(){
   var r={n:0,m:0,by:{},list:[]};
   Object.keys(state.logs).forEach(function(d){ xList(d).forEach(function(e){ r.n++; r.m+=e.m||0; r.by[e.c]=(r.by[e.c]||0)+1; r.list.push({d:d,e:e}) }) });
@@ -1407,6 +1472,7 @@ function xProgress(x){
 
 /* ---------- timers: workout timer + rest timer ---------- */
 var TM_LS='gt-timer.v1', RS_LS='gt-rest.v1';
+var TM_MAX=12*3600000; // longer than this means it was forgotten, not a workout
 function lsJ(k){try{return JSON.parse(localStorage.getItem(k)||'null')||{}}catch(e){return {}}}
 function lsS(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function tmGet(){return lsJ(TM_LS)}
@@ -1420,6 +1486,7 @@ function tmReset(){lsS(TM_LS,{}); wakeOff(); render()}
 function tmFinish(){
   var t=tmGet(), ms=tmElapsed(t), d=t.date||state.sel;
   if(ms<1000){tmReset(); return}
+  if(ms>TM_MAX){state.sel=clamp(d); tmReset(); toast('The timer was left on for '+Math.round(ms/3600000)+' hours, so no time was logged. Type the minutes below.',6000); return}
   var l=W(d); l.minutes=String(Math.max(1,Math.round(ms/60000))); touch(d);
   lsS(TM_LS,{}); wakeOff(); restStop(); render(); toast('Logged '+l.minutes+' min on '+dShort(d));
 }
@@ -1443,6 +1510,7 @@ function restStop(){rest={}; restSave(); restTick(true)}
 function restTick(force){
   var bar=document.getElementById('restbar'); if(!bar) return;
   var now=Date.now(), mode='';
+  if(rest.end&&now-rest.end>60000){ rest={}; restSave() } // it ended while the app was closed, too long ago to announce
   if(rest.end&&rest.end<=now){ rest={doneAt:now}; restSave(); restAlert() }
   if(rest.end) mode='run'; else if(rest.doneAt&&now-rest.doneAt<5000) mode='done';
   if(!mode){ if(!bar.hidden){bar.hidden=true; bar.dataset.mode=''; document.body.classList.remove('resting')} return }
@@ -1456,7 +1524,7 @@ function restTick(force){
   if(mode==='run'&&countdownOn()){var left=Math.ceil((rest.end-now)/1000); if(left>=1&&left<=3&&rest.spoken!==left){rest.spoken=left; speak(String(left))}}
 }
 var actx=null;
-function unlockAudio(){unlockSpeech(); try{ if(!actx){var C=window.AudioContext||window.webkitAudioContext; if(C) actx=new C()} if(actx&&actx.state==='suspended') actx.resume() }catch(e){}}
+function unlockAudio(){unlockSpeech(); try{ if(!actx){var C=window.AudioContext||window.webkitAudioContext; if(C) actx=new C()} if(actx&&actx.state!=='running') actx.resume().catch(function(){}) }catch(e){}} // iPhones also use 'interrupted', after a call or a lock
 // Timer sounds, synthesised so they work offline. Each is a list of tones.
 var SOUNDS=[['beep','Beep'],['chime','Chime'],['bell','Bell'],['boxing','Boxing bell'],['whistle','Whistle'],['buzzer','Buzzer'],['off','Off']];
 function soundType(){ if(cfg.soundType) return cfg.soundType; return cfg.sound===false?'off':'beep' }
@@ -1483,7 +1551,6 @@ function playSound(type){
     else if(type==='buzzer') [0,0.5].forEach(function(d){tone(out,180,t+d,0.4,'square',0.25)});
   }catch(e){}
 }
-function beep(){playSound()}
 // Spoken countdown ("3, 2, 1") using the phone's built-in voice.
 var speechOK=false;
 function countdownOn(){return cfg.countdown!==false}
@@ -1519,7 +1586,17 @@ function restAlert(){ playSound(); try{ if(navigator.vibrate) navigator.vibrate(
 var wl=null;
 function wakeOn(){try{ if(navigator.wakeLock&&!wl) navigator.wakeLock.request('screen').then(function(x){wl=x; x.addEventListener('release',function(){wl=null})},function(){}) }catch(e){}}
 function wakeOff(){ if(tmGet().start||stRunning()) return; try{ if(wl) wl.release() }catch(e){} wl=null}
-document.addEventListener('visibilitychange',function(){ if(!document.hidden){ if(tmGet().start||stRunning()) wakeOn(); restTick(true); stTick() } });
+document.addEventListener('visibilitychange',function(){ if(!document.hidden){ newDay(); if(tmGet().start||stRunning()) wakeOn(); restTick(true); stTick() } });
+// A home-screen app can stay open for days, so follow the calendar. A session in progress at midnight stays on the day
+// it started: wait until the app has not been touched for half an hour, and keep showing the day of a running timer.
+var lastUse=0;
+['pointerdown','keydown','input'].forEach(function(t){document.addEventListener(t,function(){lastUse=Date.now()},true)});
+function newDay(){
+  var t=fmt(new Date()), was=clamp(TODAY), tm=tmGet(); if(t===TODAY||Date.now()-lastUse<1800000) return;
+  TODAY=t; if(state.sel===was&&!(tmActive(tm)&&tm.date===was&&tmElapsed(tm)<TM_MAX)) state.sel=clamp(t);
+  if(!editing()) render();
+}
+setInterval(newDay,30000);
 setInterval(function(){
   var ms=tmElapsed(), c=document.getElementById('tm-clock'); if(c) c.textContent=clock(ms);
   var pl=document.getElementById('tm-pill'); if(pl) pl.textContent='⏱ '+clock(ms);
@@ -2444,6 +2521,7 @@ function woDetail(w){
 }
 function addWorkoutToPlan(w){
   var k=newKey(), ex=w.ex.map(function(e){return clone(e)});
+  if(Object.keys(cfg.routines).some(function(r){var g=cfg.routines[r].gym; return g.name===w.n&&same(g.ex.map(function(e){return e.id}),ex.map(function(e){return e.id}))})){toast('It is already in your plan. Put it on a day in Plan → Week.'); return}
   cfg.routines[k]={gym:{name:w.n,dur:(w.f?stLabel(w.f)+' · ':'')+(w.d||'30–45 min'),ex:ex},work:{name:w.n+' (at work)',dur:w.d||'30 min',ex:[]}};
   saveCfg(); toast('Added to your plan. Put it on a day in Plan → Week.');
 }
@@ -2484,7 +2562,7 @@ function saveBuilder(){
   var f=stNorm(b.f), secs=f?stSecs(f,stTimed(b.ex).length):0;
   if(f&&!stTimed(b.ex).length){ if(msg) msg.textContent='Every exercise is set as a warm-up or finisher. Leave at least one in the timer.'; return }
   if(!(b.d||'').trim()&&secs) b.d=Math.max(1,Math.round(secs/60))+' min';
-  var list=(cfg.myWorkouts||[]).slice(), id=b.id||('w'+Date.now().toString(36)), rec={id:id,name:b.name,d:(b.d||'').trim(),ex:b.ex}; if(f) rec.f=f;
+  var list=(cfg.myWorkouts||[]).slice(), id=b.id||('w'+newId()), rec={id:id,name:b.name,d:(b.d||'').trim(),ex:b.ex}; if(f) rec.f=f;
  
   var i=list.map(function(w){return w.id}).indexOf(id); if(i>-1) list[i]=rec; else list.push(rec);
   cfg.myWorkouts=list; saveCfg(); state.wb=null; state.wtab='mine'; state.wo={src:'mine',id:id}; render(); window.scrollTo(0,0); toast('Workout saved');
@@ -2523,13 +2601,7 @@ function workoutInput(el){
 }
 
 /* ---------- backup ---------- */
-var dlCap=null;
-try{ if(window.claude&&window.claude.use) window.claude.use('downloads').then(function(d){dlCap=d||null},function(){}) }catch(e){}
 function save(name,type,text){
-  if(dlCap){
-    dlCap.save({filename:name,data:text}).then(function(){bkNote('Saved '+name)},function(e){ if(!e||e.code!=='declined') bkNote('Could not save a file here. Use Copy backup text instead.') });
-    return;
-  }
   try{
     var b=new Blob([text],{type:type}), u=URL.createObjectURL(b), a=document.createElement('a');
     a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(u)},1500);
@@ -2537,11 +2609,11 @@ function save(name,type,text){
 }
 function csvCell(v){v=String(v==null?'':v); return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function exportCsv(){
-  var rows=[['Date','Week','Day','Session','Where','Status','Minutes','Km','Weights (kg)','Notes']], m={done:'Done',short:'Shortened',skip:'Skipped'}, NM=names();
+  var rows=[['Date','Week','Day','Session','Where','Status','Minutes','Km','Weights (kg)','Notes']], NM=names();
   for(var i=0;i<DAYS();i++){
     var d=addDays(S(),i), p=plan(d), l=L(d), s=sessOf(p,l), mode=modeOf(p,l), ex=l.ex||{};
     var wts=Object.keys(ex).filter(function(id){return ex[id].w}).map(function(id){return (NM[id]||id)+': '+ex[id].w}).join('; ');
-    rows.push([d,p.week,wd(d),s?s.name:p.name,p.weights?(mode==='work'?'At work':'Gym'):'',m[l.status]||'',l.minutes||'',l.km||'',wts,l.notes||'']);
+    rows.push([d,p.week,wd(d),s?s.name:p.name,p.weights?(mode==='work'?'At work':'Gym'):'',STATUS[l.status]||'',l.minutes||'',l.km||'',wts,l.notes||'']);
   }
   save('gym-tracker-log.csv','text/csv',rows.map(function(r){return r.map(csvCell).join(',')}).join('\n'));
 }
@@ -2557,13 +2629,14 @@ function copyBackup(){
 function importFile(f){
   var r=new FileReader();
   r.onload=function(){
-    try{
-      var j=JSON.parse(r.result), lg=j&&j.logs; if(!lg||typeof lg!=='object') throw new Error('bad');
-      var n=0; Object.keys(lg).forEach(function(d){ if(/^\d{4}-\d{2}-\d{2}$/.test(d)&&typeof lg[d]==='object'){state.logs[d]=lg[d]; touch(d); n++} });
-      if(j.plan){cfg=normalize(j.plan); applyTheme(); saveCfg(); state.sel=clamp(state.sel)}
-      if(j.k14&&typeof j.k14==='object') k14set(j.k14);
-      render(); bkNote('Imported '+n+' days'+(j.plan?' and your plan.':'.'));
-    }catch(e){ bkNote('That file is not a gym tracker backup.') }
+    var j=null; try{j=JSON.parse(r.result)}catch(e){}
+    if(!isObj(j)||!isObj(j.logs)){bkNote('That file is not a gym tracker backup.'); return}
+    var lg=cleanLogs(j.logs), days=Object.keys(lg), pl=isObj(j.plan);
+    days.forEach(function(d){state.logs[d]=lg[d]; touch(d)});
+    if(isObj(j.k14)){j.k14._u=stamp(); k14set(j.k14)}
+    if(pl){cfg=normalize(j.plan); applyTheme(); state.sel=clamp(state.sel)}
+    if(pl||isObj(j.k14)) saveCfg();
+    render(); bkNote('Imported '+days.length+(days.length===1?' day':' days')+(pl?' and your plan.':'.'));
   };
   r.readAsText(f);
 }
@@ -2584,11 +2657,11 @@ function render(){
   setSync();
 }
 var toastT=null;
-function toast(msg){var el=document.getElementById('toast'); el.textContent=msg; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(function(){el.hidden=true},2200)}
+function toast(msg,ms){var el=document.getElementById('toast'); el.textContent=msg; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(function(){el.hidden=true},ms||2200)}
 function go(tab){ if(location.hash==='#'+tab){state.tab=tab;render()} else location.hash=tab }
 function route(){var h=location.hash.slice(1); if(h==='k14'){h='workouts'; state.wtab='k14'; state.wo=null; state.wb=null} state.tab=TAB_IDS.indexOf(h)>-1?h:'today'; render(); window.scrollTo(0,0)}
 function newId(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
-function newKey(){var abc='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; for(var i=0;i<abc.length;i++) if(!cfg.routines[abc[i]]) return abc[i]; return 'R'+Date.now().toString(36).toUpperCase()}
+function newKey(){return 'R'+newId()} // not the next free letter: two devices could both pick the same one while offline
 function lines(id){return document.getElementById(id).value.split('\n').map(function(s){return s.trim()}).filter(Boolean)}
 
 var app=document.getElementById('app');
@@ -2615,25 +2688,25 @@ app.addEventListener('click',function(ev){
   else if(a==='ptab'){state.ptab=b.dataset.v; render()}
   else if(a==='gtab'){state.gtab=b.dataset.v; render()}
   else if(a==='how'){toggleHow(b)}
-  else if(a==='xdone'){var xk=b.dataset.k; if(xHas(TODAY,xk)) xSet(TODAY,xk,null); else xSet(TODAY,xk,{k:xk,n:b.dataset.n,c:b.dataset.c,m:+b.dataset.m||0}); render()}
   else if(a==='xrm'){xSet(b.dataset.d,b.dataset.k,null); render()}
   else if(a==='musicedit'){state.musicEdit=true; state.musicMsg=''; render()}
   else if(a==='musiccancel'){state.musicEdit=false; render()}
   else if(a==='musicclear'){spotSet(''); state.musicEdit=false; render()}
-  else if(a==='musicsave'){var mv=(document.getElementById('m-url').value||'').trim(); if(!mv){spotSet(''); state.musicEdit=false; render(); return} if(!/^(https:\/\/open\.spotify\.com\/|https:\/\/spotify\.link\/|spotify:)/.test(mv)){state.musicMsg='That does not look like a Spotify link. It should start with https://open.spotify.com/'; var mm=document.getElementById('m-msg'); if(mm) mm.textContent=state.musicMsg; return} spotSet(mv); state.musicEdit=false; render()}
+  else if(a==='musicsave'){var mv=(document.getElementById('m-url').value||'').trim(); if(!mv){spotSet(''); state.musicEdit=false; render(); return} if(!SPOTIFY.test(mv)){state.musicMsg='That does not look like a Spotify link. It should start with https://open.spotify.com/'; var mm=document.getElementById('m-msg'); if(mm) mm.textContent=state.musicMsg; return} spotSet(mv); state.musicEdit=false; render()}
   /* routine editor */
   else if(a==='edit'){var r=cfg.routines[b.dataset.k], side=b.dataset.s, src=r[side]||{name:r.gym.name+' (at work)',dur:'30–45 min',ex:[]};
     state.edit={key:b.dataset.k,side:side,draft:clone(src)}; render(); window.scrollTo(0,0)}
-  else if(a==='new-routine'){var k=newKey(); cfg.routines[k]={gym:{name:'New routine',dur:'45–60 min',ex:[]},work:{name:'New routine (at work)',dur:'30–45 min',ex:[]}};
-    state.edit={key:k,side:'gym',draft:clone(cfg.routines[k].gym),isNew:true}; render(); window.scrollTo(0,0)}
+  else if(a==='new-routine'){
+    state.edit={key:null,side:'gym',draft:{name:'New routine',dur:'45–60 min',ex:[]}}; render(); window.scrollTo(0,0)}
   else if(a==='ed-add'){e.draft.ex.push({id:newId(),n:'',sr:'3 × 10',cue:'',nw:false}); render(); var inp=document.getElementById('ed-n-'+(e.draft.ex.length-1)); if(inp) inp.focus()}
   else if(a==='ed-del'){e.draft.ex.splice(+b.dataset.i,1); render()}
   else if(a==='ed-up'||a==='ed-down'){var i=+b.dataset.i, j=a==='ed-up'?i-1:i+1, xs=e.draft.ex; var tmp=xs[i]; xs[i]=xs[j]; xs[j]=tmp; render()}
-  else if(a==='ed-copy'){var g=cfg.routines[e.key].gym; e.draft.ex=g.ex.map(function(x){var c=clone(x); c.id=newId(); return c}); render()}
+  else if(a==='ed-copy'){var g=cfg.routines[e.key]; e.draft.ex=(g?g.gym.ex:[]).map(function(x){var c=clone(x); c.id=newId(); return c}); render()}
   else if(a==='ed-save'){
     var dr=e.draft; dr.ex=dr.ex.filter(function(x){return x.n.trim()}); dr.name=dr.name.trim()||'Untitled routine';
-    cfg.routines[e.key][e.side]=dr; saveCfg(); state.edit=null; state.ptab='routines'; render(); toast('Routine saved'); window.scrollTo(0,0)}
-  else if(a==='ed-cancel'){ if(e.isNew) delete cfg.routines[e.key]; state.edit=null; render()}
+    var rk=e.key||newKey(), rt=cfg.routines[rk]||(cfg.routines[rk]={gym:{name:dr.name,dur:dr.dur,ex:[]},work:{name:dr.name+' (at work)',dur:'30–45 min',ex:[]}}); // added now, so a sync cannot remove it half-written
+    rt[e.side]=dr; saveCfg(); state.edit=null; state.ptab='routines'; render(); toast('Routine saved'); window.scrollTo(0,0)}
+  else if(a==='ed-cancel'){state.edit=null; render()}
   else if(a==='ed-remove'){e.confirmDel=true; render()}
   else if(a==='ed-remove-no'){e.confirmDel=false; render()}
   else if(a==='ed-remove-yes'){delete cfg.routines[e.key]; cfg.week=cfg.week.map(function(k){return k===e.key?'rest':k}); saveCfg(); state.edit=null; render(); toast('Routine deleted')}
@@ -2649,7 +2722,7 @@ app.addEventListener('click',function(ev){
   else if(a==='check-update'){checkUpdate(true)}
   else if(a==='sb-up') sbSignUp();
   else if(a==='sb-sync') pull();
-  else if(a==='sb-out'){SB.auth.signOut().then(function(){toast('Signed out. Your log stays on this device.')})}
+  else if(a==='sb-out'){SB.auth.signOut({scope:'local'}).then(function(r){toast(r&&r.error?'You are offline, so you are still signed in. Try again later.':'Signed out. Your log stays on this device.')})} // local: other devices stay signed in
   else if(a==='go-setup') go('setup');
   else if(a==='hint-off'){try{localStorage.setItem('gt-sync-hint','off')}catch(x){} render()}
   /* backup + 14-day */
@@ -2657,7 +2730,7 @@ app.addEventListener('click',function(ev){
   else if(a==='expjson') exportJson();
   else if(a==='cpbk') copyBackup();
   else if(a==='imp') document.getElementById('impfile').click();
-  else if(a==='k14'){ev.preventDefault(); var o=k14get(), ki=b.dataset.i, kx='k:'+ki; o.dt=o.dt||{}; if(o[ki]){delete o[ki]; xSet(o.dt[ki]||TODAY,kx,null); delete o.dt[ki]} else {o[ki]=1; o.dt[ki]=TODAY; xSet(TODAY,kx,{k:kx,n:'14-Day plan, day '+(+ki+1)+': '+K14[ki][0],c:'14-Day',m:0})} o._u=Date.now(); k14set(o); if(sbOn()) saveCfg(); b.textContent=o[ki]?'Done':'Mark done'; b.style.opacity=o[ki]?'':'.7'; b.setAttribute('aria-pressed',!!o[ki]); var c=0; for(var q=0;q<14;q++) if(o[q]) c++; var nn=document.getElementById('k14n'); if(nn) nn.textContent=c+' of 14 days done.'}
+  else if(a==='k14'){ev.preventDefault(); var o=k14get(), ki=b.dataset.i, kx='k:'+ki; o.dt=o.dt||{}; if(o[ki]){delete o[ki]; xSet(o.dt[ki]||TODAY,kx,null); delete o.dt[ki]} else {o[ki]=1; o.dt[ki]=TODAY; xSet(TODAY,kx,{k:kx,n:'14-Day plan, day '+(+ki+1)+': '+K14[ki][0],c:'14-Day',m:0})} o._u=stamp(); k14set(o); if(sbOn()) saveCfg(); b.textContent=o[ki]?'Done':'Mark done'; b.style.opacity=o[ki]?'':'.7'; b.setAttribute('aria-pressed',!!o[ki]); var c=0; for(var q=0;q<14;q++) if(o[q]) c++; var nn=document.getElementById('k14n'); if(nn) nn.textContent=c+' of 14 days done.'}
 });
 app.addEventListener('input',function(ev){
   var el=ev.target, ds=el.dataset||{};
@@ -2675,7 +2748,7 @@ app.addEventListener('input',function(ev){
 });
 app.addEventListener('change',function(ev){
   var el=ev.target; if(!el) return;
-  if(el.id==='impfile'&&el.files&&el.files[0]) importFile(el.files[0]);
+  if(el.id==='impfile'&&el.files&&el.files[0]){importFile(el.files[0]); el.value=''} // cleared so the same file can be picked again
   else if(el.id==='wo-style'){state.wstyle=el.value; state.wcat='all'; render()}
   else if(el.id==='wb-style'){ if(state.wb) setStyle(el.value) }
   else if(el.dataset&&el.dataset.slot!==undefined){cfg.week[+el.dataset.slot]=el.value; saveCfg(); toast(wd(addDays(S(),+el.dataset.slot))+': '+slotLabel(el.value))}
@@ -2694,16 +2767,23 @@ app.addEventListener('submit',function(ev){
 document.getElementById('restbar').addEventListener('click',function(ev){var b=ev.target.closest('[data-act]'); if(!b) return; unlockAudio(); if(b.dataset.act==='rest-add') restAdd(15); else restStop()});
 window.addEventListener('hashchange',route);
 
-/* ---------- auto update (only the GitHub-hosted copy uses a service worker) ---------- */
-var swReg=null, newWorker=null;
-function applyUpdate(){ if(newWorker&&!typing()) newWorker.postMessage('SKIP_WAITING') }
+/* ---------- auto update ---------- */
+var swReg=null, newWorker=null, reloadDue=false;
+// Updating reloads the page, so wait while something is half-written, or a rest or a workout-style timer is running (a reload would mute its sound).
+function applyUpdate(){
+  if((!newWorker&&!reloadDue)||typing()||editing()||state.edit||state.wb||rest.end||stRunning()) return;
+  if(!reloadDue){newWorker.postMessage('SKIP_WAITING'); return}
+  reloadDue=false; var at={}; PLACE.forEach(function(k){at[k]=state[k]});
+  try{sessionStorage.setItem('gt-updated',JSON.stringify(at))}catch(e){} location.reload();
+}
+var PLACE=['sel','ptab','gtab','wtab','wcat','wstyle','wo']; // where you were, to come back to after an update
 function checkUpdate(manual){
   if(!swReg) return;
   swReg.update().then(function(){ if(manual&&!swReg.installing&&!swReg.waiting) toast('You have the latest version ('+APP_VERSION+')') },function(){ if(manual) toast('Could not check. Are you online?') });
 }
 try{
   var hosted=location.protocol==='https:'||location.hostname==='localhost';
-  if('serviceWorker' in navigator&&hosted&&!window.claude&&window.top===window){
+  if('serviceWorker' in navigator&&hosted&&window.top===window){
     navigator.serviceWorker.register('sw.js').then(function(reg){
       swReg=reg; if(state.tab==='setup') render();
       function track(w){ w.addEventListener('statechange',function(){ if(w.state==='installed'&&navigator.serviceWorker.controller){newWorker=w; applyUpdate()} }) }
@@ -2712,18 +2792,18 @@ try{
       document.addEventListener('visibilitychange',function(){ if(!document.hidden) reg.update().catch(function(){}) });
       setInterval(function(){reg.update().catch(function(){})},30*60*1000);
       document.addEventListener('focusout',function(){ setTimeout(applyUpdate,300) });
+      setInterval(applyUpdate,5000);
     }).catch(function(){});
-    var reloading=false, hadController=!!navigator.serviceWorker.controller;
+    var hadController=!!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange',function(){
       if(!hadController){hadController=true; return} // first install, nothing to update
-      if(reloading) return; reloading=true; try{sessionStorage.setItem('gt-updated','1')}catch(e){} location.reload() });
-    try{ if(sessionStorage.getItem('gt-updated')){sessionStorage.removeItem('gt-updated'); setTimeout(function(){toast('Updated to version '+APP_VERSION)},400)} }catch(e){}
+      reloadDue=true; applyUpdate() });
+    try{ var at=JSON.parse(sessionStorage.getItem('gt-updated')||'null'); if(at){sessionStorage.removeItem('gt-updated'); PLACE.forEach(function(k){if(at[k]) state[k]=at[k]}); state.sel=clamp(state.sel); setTimeout(function(){toast('Updated to version '+APP_VERSION)},400)} }catch(e){}
   }
 }catch(e){}
 
-applyTheme(); startSync(); route(); startDb(); restTick(true); if(tmGet().start) wakeOn();
+applyTheme(); startSync(); route(); restTick(true); if(tmGet().start) wakeOn();
 })();
 </script>
-<!--/page-->
 </body>
 </html>
