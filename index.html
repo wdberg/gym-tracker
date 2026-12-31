@@ -150,8 +150,8 @@ h3{font:600 13px/1.2 var(--body); text-transform:uppercase; letter-spacing:.08em
 
 .sess{background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:16px; display:flex; flex-direction:column; gap:10px}
 .sess header{display:flex; justify-content:space-between; align-items:baseline; gap:8px; flex-wrap:wrap}
-.sess .row{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; padding:8px 0; border-top:1px solid var(--line)}
-.sess .row .sr{font:700 20px/1.1 var(--display); color:var(--mode); font-variant-numeric:tabular-nums; white-space:nowrap}
+.sess .row{display:grid; grid-template-columns:minmax(0,1fr) fit-content(60%); gap:4px 12px; padding:8px 0; border-top:1px solid var(--line)}
+.sess .row .sr{font:700 20px/1.1 var(--display); color:var(--mode); font-variant-numeric:tabular-nums}
 .sess .row .cue{grid-column:1/-1; font-size:14px; color:var(--muted); line-height:1.3}
 .sess.work{--mode:var(--work)}
 ul.plain{margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px}
@@ -1128,7 +1128,7 @@ function addHow(){
   for(var i=0;i<els.length;i++){
     var el=els[i]; if(el.querySelector('.howbtn')) continue;
     var h=howFor(el.textContent);
-    if(!h){ var nm=el.textContent.trim(); if(!nm) continue;
+    if(!h){ var nm=el.textContent.trim(); if(!nm||/^minute \d/i.test(nm)) continue; // an EMOM slot, not a move
       var v=document.createElement('a'); v.className='howbtn vidbtn'; v.target='_blank'; v.rel='noopener';
       v.href='https://www.youtube.com/results?search_query='+encodeURIComponent(nm.replace(/\(.*?\)/g,'').trim()+' how to');
       v.textContent='▶ Video'; v.setAttribute('aria-label','Watch a video of '+nm+' on YouTube');
@@ -1138,7 +1138,7 @@ function addHow(){
   }
 }
 function toggleHow(b){
-  var box=b.closest('.ex,.row'); if(!box) return;
+  var box=b.closest('.ex,.row,.librow,.edrow'); if(!box) return;
   var nx=box.nextElementSibling;
   if(nx&&nx.classList.contains('how')){nx.remove(); b.setAttribute('aria-expanded','false'); return}
   var h=null; for(var i=0;i<HOW.length;i++) if(HOW[i].k===b.getAttribute('data-k')) h=HOW[i];
