@@ -242,7 +242,7 @@ nav.tabs a[aria-current="page"]{color:var(--ink); background:var(--surface2); bo
 <script>
 (function(){
 'use strict';
-var APP_VERSION='2.8.0';
+var APP_VERSION='2.9.0';
 
 /* ---------- dates ---------- */
 function pad(n){return String(n).padStart(2,'0')}
@@ -1191,7 +1191,7 @@ function timersSetup(){
 
 /* ---------- workouts: exercise library, ready-made workouts, build your own ---------- */
 // Each exercise: [id, name, default sets x reps, coaching cue, 1 = no weight to log]
-var LIB_CATS=[['kb','Kettlebell'],['cal','Calisthenics'],['gym','Gym lifting'],['mob','Mobility & stretching'],['run','Running & walking']];
+var LIB_CATS=[['kb','Kettlebell'],['cal','Calisthenics'],['gym','Gym lifting'],['mob','Mobility & stretching'],['run','Running & walking'],['cyc','Cycling'],['swim','Swimming']];
 var LIB={
  kb:[
   ['kb-swing','Two-hand kettlebell swing','4 × 15','Hinge, not squat. Snap the hips; the bell floats to chest height.'],
@@ -1307,7 +1307,33 @@ var LIB={
   ['run-incline','Incline treadmill walk','30 min at 8–12% incline','Do not hold the rails; shorten your step on steep settings.',1],
   ['run-stairs','Stair climbs','10 × 1 flight','Drive through the whole foot; walk down carefully.',1],
   ['run-hike','Hike on trails','60–120 min','Uneven ground and hills. Bring water and something to eat.',1],
-  ['run-easywalk','Easy walk','20–30 min','Relaxed pace. Good for recovery on a tired day.',1]]
+  ['run-easywalk','Easy walk','20–30 min','Relaxed pace. Good for recovery on a tired day.',1]],
+ cyc:[
+  ['cyc-warm','Warm-up spin','5–10 min','Light gear, build the cadence gradually.',1],
+  ['cyc-cool','Cool-down spin','5–10 min','Easy gear, let your heart rate come down.',1],
+  ['cyc-easy','Easy spin','20–30 min','Light gear, smooth pedalling; you could chat the whole time.',1],
+  ['cyc-endurance','Endurance ride','60–90 min','Steady, conversational effort. Eat and drink as you go.',1],
+  ['cyc-tempo','Tempo ride','2 × 10 min','Comfortably hard, 5 min easy between. Steady cadence around 85–95.',1],
+  ['cyc-hills','Hill climbs','5 × 3–5 min','Seated, steady effort up; spin easy on the way down.',1],
+  ['cyc-standing','Standing climbs','4 × 1 min','Out of the saddle in a bigger gear, then sit and spin.',1],
+  ['cyc-intervals','Bike intervals','5 × 3 min hard, 3 min easy','Hard but steady; you could not hold a conversation.',1],
+  ['cyc-sprints','Sprints','8 × 15 s','All-out, then spin easy for at least 1 min between.',1],
+  ['cyc-cadence','Cadence drills','5 × 1 min fast spin','Light gear, spin as fast as you can stay smooth, no bouncing.',1],
+  ['cyc-indoor','Stationary bike intervals','8 × 30 s hard, 90 s easy','Raise the resistance for the hard parts.',1],
+  ['cyc-commute','Ride to work or the shops','20–40 min','Easy riding still counts. Helmet on.',1]],
+ swim:[
+  ['swim-warm','Easy warm-up swim','200 m','Any stroke, relaxed, long strokes.',1],
+  ['swim-cool','Cool-down swim','100–200 m','Very easy, any stroke.',1],
+  ['swim-free','Freestyle (front crawl)','4 × 100 m, 20 s rest','Long body, breathe every 2–3 strokes, exhale under water.',1],
+  ['swim-continuous','Continuous swim','15–30 min','Steady pace you could keep going; any stroke.',1],
+  ['swim-intervals','Swim intervals','8 × 50 m, 20 s rest','Strong, even pace on every one.',1],
+  ['swim-kick','Kick set with a board','4 × 50 m','Kick from the hips, small fast kicks, ankles loose.',1],
+  ['swim-pull','Pull set with a pull buoy','4 × 50 m','Buoy between the thighs; focus on a long pull and high elbow.',1],
+  ['swim-drills','Technique drills','4 × 25 m','Catch-up or fingertip drag. Slow and tidy.',1],
+  ['swim-breast','Breaststroke','4 × 50 m','Pull, breathe, kick, glide. Keep the glide.',1],
+  ['swim-back','Backstroke','4 × 50 m','Ears in the water, hips high, straight-arm recovery.',1],
+  ['swim-aquajog','Aqua jogging','20 min','Run in the deep end; good for sore legs.',1],
+  ['swim-tread','Treading water','4 × 1 min','Calm, steady kick and sculling hands.',1]]
 };
 var LIBMAP={}; LIB_CATS.forEach(function(c){ LIB[c[0]].forEach(function(x){ LIBMAP[x[0]]={id:'L:'+x[0],n:x[1],sr:x[2],cue:x[3],nw:!!x[4],cat:c[0]} }) });
 function libEx(id,sr){ var x=LIBMAP[id]; return x?{id:x.id,n:x.n,sr:sr||x.sr,cue:x.cue,nw:x.nw}:null }
@@ -1338,7 +1364,17 @@ var READY=[
  {id:'walk-brisk',cat:'run',n:'Brisk walk',d:'40 min',e:'Walking shoes',i:'Good on a work swing or a tired day. Pick up the pace for the middle 20 minutes.',x:[['run-easywalk','10 min'],['run-brisk','20 min'],['run-cooldown','10 min']]},
  {id:'walk-trek',cat:'run',n:'Trek training walk',d:'75 min',e:'Backpack with 8–10 kg, hills or stairs',i:'Practise for trek days: the pack, the hills and long time on your feet.',x:[['run-warmwalk','10 min'],['run-ruck','45–60 min, 8–10 kg pack'],['run-stairs','10 × 1 flight'],['mob-calf','45 s each side'],['mob-hipflexor','45 s each side']]},
  {id:'walk-incline',cat:'run',n:'Incline treadmill walk',d:'35 min',e:'A treadmill',i:'Hill fitness when you cannot get outside. Build the incline gradually.',x:[['run-warmwalk','5 min'],['run-incline','25 min at 8–12% incline'],['run-cooldown','5 min']]},
- {id:'walk-shift',cat:'run',n:'Easy walk after a shift',d:'25 min',e:'Walking shoes',i:'Loosens tired legs after a long shift without adding fatigue.',x:[['run-easywalk','20 min'],['mob-calf','45 s each side'],['mob-hamstring','45 s each side']]}
+ {id:'walk-shift',cat:'run',n:'Easy walk after a shift',d:'25 min',e:'Walking shoes',i:'Loosens tired legs after a long shift without adding fatigue.',x:[['run-easywalk','20 min'],['mob-calf','45 s each side'],['mob-hamstring','45 s each side']]},
+ {id:'cyc-recovery',cat:'cyc',n:'Easy recovery spin',d:'30 min',e:'A bike or stationary bike',i:'Flushes out tired legs without adding fatigue. Keep it genuinely easy.',x:[['cyc-warm','5 min'],['cyc-easy','20 min'],['cyc-cool','5 min']]},
+ {id:'cyc-endurance',cat:'cyc',n:'Endurance ride',d:'75 min',e:'A bike, water and a snack',i:'Builds the aerobic base that carries you through long trek days.',x:[['cyc-warm','10 min'],['cyc-endurance','60 min'],['cyc-cool','5 min']]},
+ {id:'cyc-hills',cat:'cyc',n:'Hill climbs',d:'45 min',e:'A bike and a hill, or a stationary bike',i:'Leg strength for climbs. Stay seated for the long climbs, stand for the short ones.',x:[['cyc-warm','10 min'],['cyc-hills','5 × 3 min'],['cyc-standing','4 × 1 min'],['cyc-cool','5 min']]},
+ {id:'cyc-intervals',cat:'cyc',n:'Indoor bike intervals',d:'35 min',e:'A stationary bike',i:'A hard, short session for fitness. Not on a tired work day.',x:[['cyc-warm','10 min'],['cyc-cadence','3 × 1 min fast spin'],['cyc-intervals','5 × 2 min hard, 2 min easy'],['cyc-cool','5 min']]},
+ {id:'cyc-sprints',cat:'cyc',n:'Sprint session',d:'25 min',e:'A bike or stationary bike',i:'Short and sharp. Recover fully between sprints so each one is fast.',x:[['cyc-warm','8 min'],['cyc-sprints','8 × 15 s'],['cyc-easy','5 min'],['cyc-cool','5 min']]},
+ {id:'swim-start',cat:'swim',n:'Swim starter',d:'25 min',e:'A pool, goggles',i:'About 600 m in all. Rest at the wall as long as you need.',x:[['swim-warm','100 m'],['swim-free','4 × 50 m, 30 s rest'],['swim-kick','4 × 25 m'],['swim-breast','2 × 50 m'],['swim-cool','100 m']]},
+ {id:'swim-technique',cat:'swim',n:'Technique session',d:'35 min',e:'A pool, kickboard, pull buoy',i:'Smoother strokes make every swim easier. Go slowly and tidily.',x:[['swim-warm','200 m'],['swim-drills','6 × 25 m'],['swim-kick','4 × 50 m'],['swim-pull','4 × 50 m'],['swim-cool','100 m']]},
+ {id:'swim-endurance',cat:'swim',n:'Endurance swim',d:'40 min',e:'A pool, goggles',i:'One long steady swim. Change strokes whenever you need a break.',x:[['swim-warm','200 m'],['swim-continuous','25 min'],['swim-cool','100 m']]},
+ {id:'swim-intervals',cat:'swim',n:'Swim intervals',d:'35 min',e:'A pool, goggles',i:'Hold the same pace on every 50; if it slows, rest a little longer.',x:[['swim-warm','200 m'],['swim-intervals','8 × 50 m, 20 s rest'],['swim-back','4 × 50 m'],['swim-cool','100 m']]},
+ {id:'swim-recovery',cat:'swim',n:'Pool recovery',d:'30 min',e:'A pool with a deep end',i:'For sore legs after a long walk or run. Everything easy.',x:[['swim-aquajog','15 min'],['swim-continuous','10 min easy'],['swim-tread','2 × 1 min']]}
 ];
 var WCATS=LIB_CATS.concat([['quick','Quick sessions'],['yoga','Yoga']]);
 function wcatLabel(c){ var x=WCATS.filter(function(y){return y[0]===c})[0]; return x?x[1]:'My workout' }
