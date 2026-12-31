@@ -3,22 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!--gh-->
+<title>Gym Guide &amp; Tracker</title>
 <meta name="theme-color" content="#D1400E">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0;padding:0}img{max-width:100%}[hidden]{display:none!important}</style>
-<!-- Cross-device sync (GitHub version only). The anon key is public by design; row-level security keeps each person's rows private. -->
+<!-- Cross-device sync. The anon key is public by design; row-level security keeps each person's rows private. -->
 <script src="vendor/supabase.js"></script>
 <script>window.GT_SYNC={url:'https://fwjcifvjfdbjthgybrsc.supabase.co',key:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZ3amNpZnZqZmRianRoZ3licnNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5MzEyOTksImV4cCI6MjExMDUwNzI5OX0.t2PFUg_1FazfrruLOZyQ-SAdvKSpofRVlVZLzxg9eF4'};</script>
-<!--/gh-->
 </head>
 <body>
-<!--page-->
-<title>Gym Guide & Tracker</title>
-<meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
@@ -389,17 +385,13 @@ function L(date){return state.logs[date]||{}}
 function W(date){return state.logs[date]||(state.logs[date]={})}
 function hasContent(l){return !!(l&&(l.status||l.minutes||l.km||l.notes||(l.x&&l.x.length)||(l.ex&&Object.keys(l.ex).length)))}
 
-var db=null, col=null, cfgDoc=null, dirty={}, ver={}, timers={}, queues={}, firstReal=false, loadTimer=null, syncMode='local';
+var dirty={}, ver={}, timers={}, queues={};
 var cfgVer=0, cfgSaved=0, cfgTimer=null, cfgQueue=Promise.resolve();
-function setSync(m){
-  syncMode=m||syncMode; var el=document.getElementById('sync'); if(!el) return;
+function setSync(){
+  var el=document.getElementById('sync'); if(!el) return;
   var pending=Object.keys(dirty).length>0||cfgVer!==cfgSaved;
-  if(!col&&sbOn()){el.textContent=sbStatus==='error'?'Offline. Will sync when you are back online.':(pending||sbStatus==='busy')?'Syncing…':'Synced'; return}
-  var t = syncMode==='error'?'Could not save to the cloud. Kept on this device.'
-        : syncMode==='local'?'Saved on this device'
-        : syncMode==='slow'?'Cloud is slow to answer. Showing saved data.'
-        : pending?'Saving…':'Saved';
-  el.textContent=t;
+  el.textContent=!sbOn()?'Saved on this device'
+    :sbStatus==='error'?'Offline. Will sync when you are back online.':(pending||sbStatus==='busy')?'Syncing…':'Synced';
 }
 function touch(date){
   if(state.logs[date]) state.logs[date]._u=Date.now();
@@ -407,58 +399,18 @@ function touch(date){
   clearTimeout(timers[date]); timers[date]=setTimeout(function(){flush(date)},700);
 }
 function flush(date){
-  if(!col&&sbOn()){pushLog(date); return}
-  if(!col){delete dirty[date]; setSync('local'); return}
-  var v=ver[date], data=JSON.parse(JSON.stringify(state.logs[date]||{})); data.date=date;
-  queues[date]=(queues[date]||Promise.resolve()).then(function(){return col.doc('d-'+date).set(data)}).then(function(){
-    if(ver[date]===v) delete dirty[date]; setSync(syncMode==='error'?'ok':undefined);
-  },function(){setSync('error')});
+  if(sbOn()) pushLog(date); else {delete dirty[date]; setSync()}
 }
 function saveCfg(){
   cfgVer++; cfg.u=Date.now(); try{localStorage.setItem(CFG_LS,JSON.stringify(cfg))}catch(e){}
   setSync(); clearTimeout(cfgTimer);
   cfgTimer=setTimeout(function(){
-    if(!cfgDoc&&sbOn()){pushCfg(); return}
-    if(!cfgDoc){cfgSaved=cfgVer; setSync('local'); return}
-    var v=cfgVer, body={json:JSON.stringify(cfg)};
-    cfgQueue=cfgQueue.then(function(){return cfgDoc.set(body)}).then(function(){cfgSaved=Math.max(cfgSaved,v); setSync(syncMode==='error'?'ok':undefined)},function(){setSync('error')});
+    if(sbOn()) pushCfg(); else {cfgSaved=cfgVer; setSync()}
   },600);
 }
 function typing(){var a=document.activeElement; return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT')}
-function startDb(){
-  try{
-    if(!window.claude||!window.claude.use){setSync('local');return}
-    window.claude.use('db').then(function(d){
-      if(!d){setSync('local');return}
-      db=d; col=db.collection('logs'); cfgDoc=db.collection('settings').doc('cfg'); setSync('ok');
-      loadTimer=setTimeout(function(){setSync('slow')},10000);
-      col.onSnapshot(function(snap){
-        clearTimeout(loadTimer); var seen={};
-        snap.docs.forEach(function(d){
-          if(d.id.indexOf('d-')!==0) return; var date=d.id.slice(2); seen[date]=1;
-          if(!dirty[date]) state.logs[date]=JSON.parse(JSON.stringify(d.data()||{}));
-        });
-        if(!snap.metadata.fromCache && !firstReal){
-          firstReal=true;
-          Object.keys(state.logs).forEach(function(date){ if(!seen[date]&&hasContent(state.logs[date])) touch(date) });
-        }
-        persistLocal(); setSync('ok'); if(!typing()&&!state.edit) render();
-      },function(){setSync('error')});
-      var cfgFirst=false;
-      cfgDoc.onSnapshot(function(snap){
-        var real=!(snap.metadata&&snap.metadata.fromCache);
-        if(snap.exists){
-          if(cfgVer===cfgSaved){
-            try{var c=JSON.parse(snap.data().json||'null'); if(c){cfg=normalize(c); try{localStorage.setItem(CFG_LS,JSON.stringify(cfg))}catch(e){} applyTheme(); state.sel=clamp(state.sel); if(!typing()&&!state.edit) render()}}catch(e){}
-          }
-        } else if(real&&!cfgFirst){ saveCfg() } // first visit after the update: store this device's setup in the cloud
-        if(real) cfgFirst=true;
-      },function(){setSync('error')});
-    },function(){setSync('local')});
-  }catch(e){setSync('local')}
-}
 
-/* ---------- cross-device sync with Supabase (GitHub version) ---------- */
+/* ---------- cross-device sync with Supabase ---------- */
 var SB=null, sbUser=null, sbStatus='ok', lastSync=0, pulling=false;
 function sbOn(){return !!(SB&&sbUser)}
 function sbMark(s){sbStatus=s; setSync()}
@@ -499,7 +451,7 @@ function pull(){
 }
 function startSync(){
   try{
-    if(window.claude||!window.supabase||!window.GT_SYNC) return;
+    if(!window.supabase||!window.GT_SYNC) return;
     SB=window.supabase.createClient(window.GT_SYNC.url,window.GT_SYNC.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
     SB.auth.getSession().then(function(r){ var s=r&&r.data&&r.data.session; if(s&&!sbUser){sbUser=s.user; pull()} if(!typing()) render() });
     SB.auth.onAuthStateChange(function(ev,session){
@@ -754,7 +706,7 @@ function viewProgress(){
   if(!ids.length) h+='<p class="empty">Log a weight on any exercise in Today and your first and latest numbers show up here.</p>';
   else h+=ids.map(function(id){var a=hist[id], f=a[0], l=a[a.length-1], df=Math.round((l-f)*10)/10; return '<div class="lift"><span>'+esc(NM[id])+'</span><b>'+f+' → '+l+' kg'+(df>0?' <span class="up">+'+df+'</span>':'')+'</b></div>'}).join('');
   h+='</div>';
-  h+='<div class="panel"><h2>Backup</h2><p class="sub">'+(cfgDoc?'Your log and plan are saved to your Claude account.':'Your log and plan are saved on this device.')+' Keep your own copy so you can move it between the Claude page and the GitHub app.</p><div class="btnrow"><button class="btnp" data-act="expjson">Download backup</button><button class="btnp" data-act="expcsv">Download spreadsheet</button><button class="btnp" data-act="cpbk">Copy backup text</button><button class="btnp" data-act="imp">Import backup</button></div><input type="file" id="impfile" accept=".json,application/json" hidden><textarea id="bktext" readonly hidden rows="6" style="width:100%;font:12px monospace"></textarea><p class="sub" id="bkmsg" role="status"></p></div>';
+  h+='<div class="panel"><h2>Backup</h2><p class="sub">'+(sbOn()?'Your log and plan are saved on this device and synced to your account.':'Your log and plan are saved on this device.')+' Download a backup now and then to keep your own copy.</p><div class="btnrow"><button class="btnp" data-act="expjson">Download backup</button><button class="btnp" data-act="expcsv">Download spreadsheet</button><button class="btnp" data-act="cpbk">Copy backup text</button><button class="btnp" data-act="imp">Import backup</button></div><input type="file" id="impfile" accept=".json,application/json" hidden><textarea id="bktext" readonly hidden rows="6" style="width:100%;font:12px monospace"></textarea><p class="sub" id="bkmsg" role="status"></p></div>';
   return h;
 }
 
@@ -824,13 +776,11 @@ function guideCard(r,work){
 }
 function daysFor(key){return cfg.week.map(function(k,i){return k===key?wd(addDays(S(),i)):null}).filter(Boolean).join(' · ')}
 function viewGuide(){
-  if(state.gtab==='quick'||state.gtab==='yoga') state.gtab='gym';
   var g=state.gtab, h='<div><div class="eyebrow">Reference</div><h1 class="title">Gym Guide</h1></div>';
   h+='<div class="seg" role="group" aria-label="Guide section">'+[['gym','Gym'],['work','At work'],['other','Other']].map(function(t){return '<button data-act="gtab" data-v="'+t[0]+'" aria-pressed="'+(g===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
   var keys=Object.keys(cfg.routines);
   if(g==='gym') h+=keys.map(function(k){return guideCard(cfg.routines[k].gym,false)}).join('')+'<p class="note"><b>'+esc(keys.map(function(k){var d=daysFor(k); return d?d+' '+cfg.routines[k].gym.name:''}).filter(Boolean).join(' · '))+'.</b> Leave 2–3 good reps in reserve on every set. Strength supports the running, so it should not leave you too sore to run.</p>';
   if(g==='work') h+=keys.filter(function(k){return cfg.routines[k].work&&cfg.routines[k].work.ex.length}).map(function(k){return guideCard(cfg.routines[k].work,true)}).join('')+'<p class="note">Needs one kettlebell, a pull-up bar or sturdy rail, and floor space. Swap the closest exercise if something is missing and keep the sets and reps. Exhausted after a 12.5-hour shift: 20–30 minutes or mobility only.</p>';
-  if(g==='quick') h+='<p class="note"><b>Short on time or kit?</b> Pick any one of these. They are not part of the weekly plan, so use them whenever you need a fast session.</p>'+QUICK.map(quickCard).join('');
   if(g==='other'){
     ['run','long','walk'].forEach(function(k){var c=cfg.cardio[k], d=daysFor(k); if(!d) return;
       h+='<section class="sess"><h2>'+esc(d)+' · '+esc(c.name)+'</h2><p class="sub">'+esc(c.tips)+'</p></section>'});
@@ -853,11 +803,6 @@ var QUICK=[
  {n:'9. Kettlebell full body',d:'30 min',e:'One kettlebell',i:'4 rounds, rest 75 s between rounds.',x:[['Goblet squat','10'],['Overhead press','6 each arm'],['Bent-over row','8 each arm'],['Romanian deadlift','10'],['Suitcase carry or hold','30 s each side']]},
  {n:'10. Recovery flow',d:'20 min',e:'No equipment',i:'For tired legs or a heavy work day. Move slowly and breathe.',x:[['Easy walk','8–10 min'],['Cat-cow','10'],['World\'s greatest stretch','5 each side'],['Hip flexor stretch','45 s each side'],['Hamstring stretch','45 s each side'],['Calf stretch','45 s each side'],['Figure-4 glute stretch','45 s each side'],['Child\'s pose','60 s']]}
 ];
-function quickCard(q){
-  return '<section class="sess"><header><h2>'+esc(q.n)+'</h2><span class="eyebrow">'+esc(q.d)+'</span></header>'
-   +'<p class="sub"><b>Needs:</b> '+esc(q.e)+'. '+esc(q.i)+'</p>'+xBtn(q)
-   +q.x.map(function(e){return '<div class="row"><div class="ex-name">'+esc(e[0])+'</div><div class="sr">'+esc(e[1])+'</div></div>'}).join('')+'</section>';
-}
 
 /* ---------- yoga flows ---------- */
 var YOGA=[
@@ -868,13 +813,6 @@ var YOGA=[
  {lv:'Intermediate',n:'Hips and hamstrings for runners',d:'25 min',e:'A mat, a cushion or block',i:'Longer holds. Use your breath to ease deeper, and back off if you feel any pinching.',x:[['Downward-facing dog','8 breaths'],['Low lunge','10 breaths each side'],['Half splits','8 breaths each side'],['Standing forward fold','8 breaths'],['Pigeon pose','10 breaths each side'],['Hip flexor stretch','45 s each side'],['Bridge pose','5 breaths, 3 times'],['Happy baby','8 breaths'],['Supine twist','8 breaths each side'],['Savasana','2 min']]},
  {lv:'Intermediate',n:'Core and balance flow',d:'20 min',e:'A mat',i:'Steady and controlled. Balance poses get easier if you pick a point to look at.',x:[['Plank pose','5 breaths'],['Side plank','5 breaths each side'],['Boat pose','5 breaths, 3 times'],['Warrior II','5 breaths each side'],['Warrior III','5 breaths each side'],['Tree pose','8 breaths each side'],['Chair pose','8 breaths'],['Bridge pose','5 breaths, 3 times'],['Child\'s pose','5 breaths'],['Savasana','2 min']]}
 ];
-function yogaView(){
-  var h='<p class="note"><b>Yoga flows.</b> Not part of the weekly plan. Use them on recovery days, after a run or on a tired work day. One breath is a full breath in and out, roughly 4 to 6 seconds. Never push into pain. Bend your knees whenever you need to.</p>';
-  ['Beginner','Intermediate'].forEach(function(lv){
-    h+='<h2 class="title" style="font-size:28px;margin:14px 0 4px">'+lv+'</h2>'+YOGA.filter(function(y){return y.lv===lv}).map(quickCard).join('');
-  });
-  return h;
-}
 
 /* ---------- how-to pictures ---------- */
 var HOWSEG={T:26,U:14,F:13,TH:18,SH:18,FT:6};
@@ -1083,9 +1021,9 @@ function howPanel(h,name){
 function addHow(){
   var els=document.querySelectorAll('#app .ex-name');
   for(var i=0;i<els.length;i++){
-    var el=els[i]; if(el.querySelector('.howbtn,.vidbtn')) continue;
+    var el=els[i]; if(el.querySelector('.howbtn')) continue;
     var h=howFor(el.textContent);
-    if(!h){ var nm=el.textContent.trim(); if(!nm||el.querySelector('.vidbtn')) continue;
+    if(!h){ var nm=el.textContent.trim(); if(!nm) continue;
       var v=document.createElement('a'); v.className='howbtn vidbtn'; v.target='_blank'; v.rel='noopener';
       v.href='https://www.youtube.com/results?search_query='+encodeURIComponent(nm.replace(/\(.*?\)/g,'').trim()+' how to');
       v.textContent='▶ Video'; v.setAttribute('aria-label','Watch a video of '+nm+' on YouTube');
@@ -1126,10 +1064,6 @@ function xSet(date,k,info){
   if(info){ if(i<0) a.push(info) } else if(i>-1) a.splice(i,1);
   if(a.length) l.x=a; else delete l.x;
   touch(date);
-}
-function xBtn(q){
-  var k=(q.lv?'y:':'q:')+q.n, on=xHas(TODAY,k);
-  return '<button class="btnp xdone" data-act="xdone" data-k="'+esc(k)+'" data-n="'+esc(q.n)+'" data-c="'+(q.lv?'Yoga':'Quick')+'" data-m="'+(parseInt(q.d,10)||0)+'" aria-pressed="'+on+'">'+(on?'✓ Done today':'Mark done today')+'</button>';
 }
 function xAll(){
   var r={n:0,m:0,by:{},list:[]};
@@ -1228,7 +1162,6 @@ function playSound(type){
     else if(type==='buzzer') [0,0.5].forEach(function(d){tone(out,180,t+d,0.4,'square',0.25)});
   }catch(e){}
 }
-function beep(){playSound()}
 // Spoken countdown ("3, 2, 1") using the phone's built-in voice.
 var speechOK=false;
 function countdownOn(){return cfg.countdown!==false}
@@ -1760,13 +1693,7 @@ function workoutInput(el){
 }
 
 /* ---------- backup ---------- */
-var dlCap=null;
-try{ if(window.claude&&window.claude.use) window.claude.use('downloads').then(function(d){dlCap=d||null},function(){}) }catch(e){}
 function save(name,type,text){
-  if(dlCap){
-    dlCap.save({filename:name,data:text}).then(function(){bkNote('Saved '+name)},function(e){ if(!e||e.code!=='declined') bkNote('Could not save a file here. Use Copy backup text instead.') });
-    return;
-  }
   try{
     var b=new Blob([text],{type:type}), u=URL.createObjectURL(b), a=document.createElement('a');
     a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(u)},1500);
@@ -1851,7 +1778,6 @@ app.addEventListener('click',function(ev){
   else if(a==='ptab'){state.ptab=b.dataset.v; render()}
   else if(a==='gtab'){state.gtab=b.dataset.v; render()}
   else if(a==='how'){toggleHow(b)}
-  else if(a==='xdone'){var xk=b.dataset.k; if(xHas(TODAY,xk)) xSet(TODAY,xk,null); else xSet(TODAY,xk,{k:xk,n:b.dataset.n,c:b.dataset.c,m:+b.dataset.m||0}); render()}
   else if(a==='xrm'){xSet(b.dataset.d,b.dataset.k,null); render()}
   else if(a==='musicedit'){state.musicEdit=true; state.musicMsg=''; render()}
   else if(a==='musiccancel'){state.musicEdit=false; render()}
@@ -1928,7 +1854,7 @@ app.addEventListener('submit',function(ev){
 document.getElementById('restbar').addEventListener('click',function(ev){var b=ev.target.closest('[data-act]'); if(!b) return; unlockAudio(); if(b.dataset.act==='rest-add') restAdd(15); else restStop()});
 window.addEventListener('hashchange',route);
 
-/* ---------- auto update (only the GitHub-hosted copy uses a service worker) ---------- */
+/* ---------- auto update ---------- */
 var swReg=null, newWorker=null;
 function applyUpdate(){ if(newWorker&&!typing()) newWorker.postMessage('SKIP_WAITING') }
 function checkUpdate(manual){
@@ -1937,7 +1863,7 @@ function checkUpdate(manual){
 }
 try{
   var hosted=location.protocol==='https:'||location.hostname==='localhost';
-  if('serviceWorker' in navigator&&hosted&&!window.claude&&window.top===window){
+  if('serviceWorker' in navigator&&hosted&&window.top===window){
     navigator.serviceWorker.register('sw.js').then(function(reg){
       swReg=reg; if(state.tab==='setup') render();
       function track(w){ w.addEventListener('statechange',function(){ if(w.state==='installed'&&navigator.serviceWorker.controller){newWorker=w; applyUpdate()} }) }
@@ -1955,9 +1881,8 @@ try{
   }
 }catch(e){}
 
-applyTheme(); startSync(); route(); startDb(); restTick(true); if(tmGet().start) wakeOn();
+applyTheme(); startSync(); route(); restTick(true); if(tmGet().start) wakeOn();
 })();
 </script>
-<!--/page-->
 </body>
 </html>
