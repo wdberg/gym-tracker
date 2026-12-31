@@ -217,6 +217,7 @@ body.resting .app{padding-bottom:170px}
 .hsv .bod,.hsv .leg{stroke:var(--ink)} .hsv .arm{stroke:var(--accent,#D1400E)} .hsv .far{stroke:var(--muted)}
 .hsv .hd{fill:none; stroke:var(--ink); stroke-width:3} .hsv .hp{fill:var(--line)} .hsv .kb{fill:var(--ink)}
 .hsv .hb{stroke:var(--ink); stroke-width:3; stroke-linecap:round} .hsv .fl{stroke:var(--line); stroke-width:2} .hsv .fn{font:700 11px system-ui; fill:var(--muted)}
+.hsv .bd{fill:var(--muted)} .hsv .wt{fill:var(--line); opacity:.4} .hsv .wl{stroke:var(--muted); stroke-width:1.5} .hsv .wh{fill:none; stroke:var(--muted); stroke-width:2}
 .hsv .pl{stroke:var(--muted); stroke-width:2; stroke-linecap:round}
 .heff{display:block; width:100%; max-width:380px; margin:0 auto} .heff text{font:600 10px system-ui; fill:var(--muted)} .heff .efb{fill:var(--accent)} .heff .gr{stroke:var(--line); stroke-width:1} .heff .ax{stroke:var(--muted); stroke-width:1}
 .how ol{margin:10px 0 6px; padding-left:20px; font-size:15px; line-height:1.4}
@@ -250,7 +251,7 @@ nav.tabs a[aria-current="page"]{color:var(--ink); background:var(--surface2); bo
 <script>
 (function(){
 'use strict';
-var APP_VERSION='2.17.0';
+var APP_VERSION='2.18.0';
 
 /* ---------- dates ---------- */
 function pad(n){return String(n).padStart(2,'0')}
@@ -897,12 +898,18 @@ function hf(p){
   if(p.th2!=null){o.kn2=hadd(o.hip,p.th2,HOWSEG.TH); o.an2=hadd(o.kn2,p.sh2==null?p.th2:p.sh2,HOWSEG.SH); o.toe2=p.ft2==null?null:hadd(o.an2,p.ft2,HOWSEG.FT)}
   return o;
 }
+// A bike drawn from its saddle: [lines, circles]. Second one is a stationary bike.
+var HBIKES=[[[[-5,2,5,2],[0,2,8,24],[2,8,26,6],[8,24,27,10],[8,24,-10,27],[2,8,-10,27],[25,0,27,10],[27,10,34,27],[25,0,32,1]],[[-10,27,13],[34,27,13]]],
+  [[[-5,2,5,2],[0,2,3,40],[22,-8,30,-8],[24,-8,28,40],[-12,40,40,40],[8,24,28,28]],[[28,28,9]]]];
 function hframe(p,ox,idx,mode){
   var o=hf(p), pts=[o.hip,o.sh,o.head,o.el,o.wr,o.kn,o.an]; ['toe','el2','wr2','kn2','an2','toe2'].forEach(function(k){if(o[k])pts.push(o[k])});
   var rs=(p.rects||[]); rs.forEach(function(r){pts.push([r[0],r[1]],[r[0]+r[2],r[1]+r[3]])});
   (p.lns||[]).forEach(function(l){pts.push([l[0],l[1]],[l[2],l[3]])});
+  var bk=p.bike&&HBIKES[p.gym?1:0], bx=bk?p.bike[0]:0, by=bk?p.bike[1]:0;
+  if(bk) pts.push([bx-(p.gym?12:23),by+40],[bx+(p.gym?40:47),by+40]);
   var minX=1e9,maxX=-1e9,maxY=-1e9; pts.forEach(function(q){if(q[0]<minX)minX=q[0]; if(q[0]>maxX)maxX=q[0]; if(q[1]>maxY)maxY=q[1]});
   var FLOOR=92, dx=ox+50-(minX+maxX)/2, dy=mode==='wrist'?(40-o.wr[1]):(FLOOR-maxY-(p.air||0));
+  if(p.wat!=null&&!p.flr) dy=(p.sy||42)-p.wat;
   // sl: slope of the ground in degrees, uphill to the right. The ground passes under the back foot, or the front foot when ct is set.
   var g1=FLOOR+2, g2=FLOOR+2;
   if(p.sl){ var ct=p.ct?(o.toe||o.an):(o.toe2||o.an2||o.an), k=Math.tan(p.sl*Math.PI/180), cx=ct[0]+dx-ox;
@@ -910,8 +917,11 @@ function hframe(p,ox,idx,mode){
   function P(q){return (q[0]+dx).toFixed(1)+','+(q[1]+dy).toFixed(1)}
   function L(a,b,c){return '<polyline class="'+c+'" points="'+P(a)+' '+P(b)+'"/>'}
   function L3(a,b,c,k){return '<polyline class="'+k+'" points="'+P(a)+' '+P(b)+' '+P(c)+'"/>'}
-  var s='';
-  rs.forEach(function(r){s+='<rect class="hp" x="'+(r[0]+dx).toFixed(1)+'" y="'+(r[1]+dy).toFixed(1)+'" width="'+r[2]+'" height="'+r[3]+'" rx="1.5"/>'});
+  var s='', wy=p.wat!=null?(p.wat+dy).toFixed(1):0;
+  if(p.wat!=null) s+='<rect class="wt" x="'+(ox+1)+'" y="'+wy+'" width="98" height="'+(97-wy).toFixed(1)+'"/><line class="wl" x1="'+(ox+1)+'" y1="'+wy+'" x2="'+(ox+99)+'" y2="'+wy+'"/>';
+  if(bk){ bk[0].forEach(function(l){s+='<line class="pl" x1="'+(l[0]+bx+dx).toFixed(1)+'" y1="'+(l[1]+by+dy).toFixed(1)+'" x2="'+(l[2]+bx+dx).toFixed(1)+'" y2="'+(l[3]+by+dy).toFixed(1)+'"/>'});
+    bk[1].forEach(function(c){s+='<circle class="wh" cx="'+(c[0]+bx+dx).toFixed(1)+'" cy="'+(c[1]+by+dy).toFixed(1)+'" r="'+c[2]+'"/>'}) }
+  rs.forEach(function(r){s+='<rect class="hp'+(p.wat!=null?' bd':'')+'" x="'+(r[0]+dx).toFixed(1)+'" y="'+(r[1]+dy).toFixed(1)+'" width="'+r[2]+'" height="'+r[3]+'" rx="1.5"/>'});
   if(o.el2) s+=L3(o.sh,o.el2,o.wr2,'far');
   if(o.kn2){s+=L3(o.hip,o.kn2,o.an2,'far'); if(o.toe2) s+=L(o.an2,o.toe2,'far')}
   s+=L(o.hip,o.sh,'bod')+L3(o.hip,o.kn,o.an,'leg'); if(o.toe) s+=L(o.an,o.toe,'leg');
@@ -920,8 +930,9 @@ function hframe(p,ox,idx,mode){
   if(p.bar){var by=(o.wr[1]+dy-1).toFixed(1); s+='<line class="hb" x1="'+(o.wr[0]+dx-16).toFixed(1)+'" y1="'+by+'" x2="'+(o.wr[0]+dx+16).toFixed(1)+'" y2="'+by+'"/>'}
   if(p.wb){var bl=hadd(o.wr,p.fa,5); s+='<circle class="kb" cx="'+(bl[0]+dx).toFixed(1)+'" cy="'+(bl[1]+dy).toFixed(1)+'" r="5"/>'}
   if(p.kb){s+='<circle class="kb" cx="'+(o.wr[0]+dx).toFixed(1)+'" cy="'+(o.wr[1]+dy+4).toFixed(1)+'" r="5"/>'}
-  if(mode!=='wrist') s+='<line class="fl" x1="'+(ox+4)+'" y1="'+g1.toFixed(1)+'" x2="'+(ox+96)+'" y2="'+g2.toFixed(1)+'"/>';
+  if(mode!=='wrist'&&(p.wat==null||p.flr)) s+='<line class="fl" x1="'+(ox+4)+'" y1="'+g1.toFixed(1)+'" x2="'+(ox+96)+'" y2="'+g2.toFixed(1)+'"/>';
   (p.lns||[]).forEach(function(l){s+='<line class="pl" x1="'+(l[0]+dx).toFixed(1)+'" y1="'+(l[1]+dy).toFixed(1)+'" x2="'+(l[2]+dx).toFixed(1)+'" y2="'+(l[3]+dy).toFixed(1)+'"/>'});
+  if(p.rot) s='<g transform="translate(0 -5) rotate('+(-p.rot)+' '+(ox+50)+' '+FLOOR+')">'+s+'</g>';
   s+='<text class="fn" x="'+(ox+4)+'" y="12">'+idx+'</text>';
   return s;
 }
@@ -947,7 +958,86 @@ var RUN1={t:-83,th:32,sh:104,ft:5,th2:118,sh2:150,ft2:68,ua:128,fa:38,ua2:52,fa2
     RUN2={t:-84,th:78,sh:104,ft:0,th2:78,sh2:188,ft2:null,ua:102,fa:12,ua2:112,fa2:20},
     WALK1={t:-88,th:70,sh:76,ft:-15,th2:112,sh2:118,ft2:45,ua:110,fa:82,ua2:66,fa2:42},
     AMARCH={t:-90,th:0,sh:92,ft:-8,th2:90,sh2:90,ft2:0,ua:125,fa:40,ua2:50,fa2:-40};
+// Riding a bike: the saddle is at the hip. Swimming: the body lies along the surface, moving to the right.
+var RIDE1={t:-48,ua:87,fa:24,th:14,sh:111,ft:8,th2:44,sh2:152,ft2:8,bike:[0,0]},
+    RIDE2={t:-48,ua:87,fa:24,th:44,sh:120,ft:8,th2:8,sh2:140,ft2:8,bike:[0,0]},
+    AERO={t:-28,ua:116,fa:21,th:14,sh:111,ft:8,th2:44,sh2:152,ft2:8,bike:[0,0]},
+    STANDB={t:-48,ua:97,fa:61,th:79,sh:115,ft:8,th2:46,sh2:157,ft2:8,bike:[-8,6]},
+    GYMB={t:-65,ua:73,fa:10,th:14,sh:111,ft:8,th2:44,sh2:152,ft2:8,bike:[0,0],gym:1},
+    SWGLIDE={wat:-5,t:0,ua:0,fa:0,th:180,sh:180,ft:180},
+    SWFREEA={wat:-4,t:-2,ua:-125,fa:45,ua2:2,fa2:2,th:177,sh:184,ft:182,th2:190,sh2:178,ft2:180},
+    SWFREEB={wat:-4,t:-2,ua:58,fa:108,ua2:178,fa2:180,th:177,sh:184,ft:182,th2:190,sh2:178,ft2:180},
+    SWPULL={wat:-4,t:-2,ua:58,fa:108,ua2:178,fa2:180,th:180,sh:180,ft:180,rects:[[-15,-4,9,8]]},
+    SWKICK={wat:-4,t:-10,ua:18,fa:-14,th:175,sh:184,ft:182,th2:190,sh2:178,ft2:180,rects:[[42,-7,15,4]]},
+    SWSIDE={wat:-4,t:0,ua:177,fa:179,ua2:1,fa2:1,th:173,sh:182,ft:180,th2:189,sh2:177,ft2:180},
+    SWBACK={wat:-1,t:-3,ua:-82,fa:-76,ua2:140,fa2:110,th:177,sh:186,ft:-125,th2:190,sh2:177,ft2:-125},
+    SWBREAST={wat:-8,t:-30,ua:78,fa:12,th:154,sh:-154,ft:-100},
+    SWWALL={wat:-14,t:0,ua:0,fa:0,th:118,sh:-116,ft:null,rects:[[-24,-22,5,56]]};
 var HOW=[
+ {k:'cyctest',re:/20-minute test|ramp test|10 km time trial/,n:'Bike tests and time trials',p:[AERO],s:['Warm up for 15 minutes with a few short, quick efforts.','Start a little easier than you want to and settle in.','Hold an even effort. In a ramp test, add a little resistance every minute instead.','Write down your distance or average power, then spin easily for 10 minutes.'],tip:'Use the same bike and the same route or machine each time, or you cannot compare.'},
+ {k:'cycramp',re:/progressive ride/,n:'Progressive ride',ef:[[10,2],[10,3],[10,4]],s:['Ride the first 10 minutes easy.','Move up one gear and hold a steady effort for 10 minutes.','Move up again and finish comfortably hard.','Spin easily for five minutes.'],tip:'Change the gear, not your pedalling speed.'},
+ {k:'cycsweet',re:/sweet spot|^tempo ride/,n:'Tempo and sweet spot',ef:[[10,2],[10,4],[5,1.5],[10,4],[5,1.5],[10,4],[8,1.5]],s:['Warm up for 10 minutes.','Ride at a pace that is comfortably hard: you can say a few words.','Spin easily for five minutes.','Do two or three blocks, then cool down.'],tip:'It should feel controlled. If the last block falls apart, start easier next time.'},
+ {k:'cycthresh',re:/threshold interval/,n:'Threshold intervals',ef:[[10,2],[8,4.5],[4,1.5],[8,4.5],[4,1.5],[8,4.5],[8,1.5]],s:['Warm up for 10 to 15 minutes.','Ride for eight minutes at the hardest pace you could hold for about an hour.','Spin easily for four minutes.','Do three blocks at the same pace.'],tip:'Even pacing matters more than a fast start.'},
+ {k:'cycover',re:/over-under/,n:'Over-unders',ef:[[10,2],[2,3.7],[1,5],[2,3.7],[1,5],[2,3.7],[1,5],[5,1.5],[2,3.7],[1,5],[2,3.7],[1,5],[2,3.7],[1,5],[8,1.5]],s:['Warm up for 10 to 15 minutes.','Ride two minutes just below your hard limit.','Push just above it for one minute, then drop back without resting.','Repeat three times to make a nine-minute block, then recover.'],tip:'The "under" part is still hard. That is where you learn to recover while working. The chart shows two of the three blocks.'},
+ {k:'cyc4x4',re:/norwegian/,n:'Norwegian 4 × 4',ef:[[10,2],[4,5],[3,2],[4,5],[3,2],[4,5],[3,2],[4,5],[6,1.5]],s:['Warm up for 10 minutes until you are breathing harder.','Ride hard for four minutes, building up over the first one.','Pedal easily for three minutes, but keep moving.','Do four rounds, then cool down.'],tip:'Once a week is enough for most people. You should finish each effort breathing hard, not gasping.'},
+ {k:'cycshort',re:/30\/30|40\/20|bike tabata|one-minute repeats/,n:'Short bike intervals',ef:[[10,2],[.7,5],[.7,1.5],[.7,5],[.7,1.5],[.7,5],[.7,1.5],[.7,5],[.7,1.5],[.7,5],[.7,1.5],[.7,5],[4,1.5],[.7,5],[.7,1.5],[.7,5],[.7,1.5],[.7,5],[.7,1.5],[.7,5],[.7,1.5],[.7,5],[.7,1.5],[.7,5],[7,1.5]],s:['Warm up for at least 10 minutes with two or three quick bursts.','Ride hard for the work time.','Keep your legs turning in the easy parts.','Match the first effort all the way to the last.'],tip:'Pick a pace you can repeat. If the last three are much slower, you started too fast. The chart is an example.'},
+ {k:'cycpyr',re:/pyramid interval/,n:'Pyramid intervals',ef:[[10,2],[1,5],[1,1.5],[2,4.7],[2,1.5],[3,4.4],[3,1.5],[2,4.7],[2,1.5],[1,5],[6,1.5]],s:['Warm up for 10 minutes.','Ride hard for one minute, then rest for one.','Do two minutes, then three, each with the same time easy.','Come back down: two minutes, then one.'],tip:'The longer the effort, the more you hold back.'},
+ {k:'cycint',re:/bike intervals|stationary bike intervals/,n:'Bike intervals',ef:[[10,2],[3,4.7],[3,1.5],[3,4.7],[3,1.5],[3,4.7],[3,1.5],[3,4.7],[3,1.5],[3,4.7],[6,1.5]],s:['Warm up for 10 minutes.','Add resistance and ride hard but steady.','Take the resistance off and spin until your breathing settles.','Repeat, keeping every effort the same.'],tip:'Change the resistance before you change your pedalling speed.'},
+ {k:'cycplay',re:/free-play ride/,n:'Free-play ride',p:[RIDE1,STANDB],s:['Warm up with 10 minutes of easy riding.','Pick a sign or tree and ride hard to it.','Roll easily until you feel ready again.','Mix short and long efforts, on hills and on the flat.'],tip:'There are no rules, so stop while it is still fun.'},
+ {k:'cyconeleg',re:/one-leg pedal/,n:'One-leg pedalling',p:[Object.assign({},GYMB,{th2:112,sh2:140,ft2:60})],s:['Use a stationary bike or trainer.','Rest one foot on a stool or the frame.','Pedal with the other leg in a light gear for 30 seconds.','Pull your foot back at the bottom, as if scraping mud off your shoe.'],tip:'Do not do this on the road. A clunk at the top means your leg is not lifting enough.'},
+ {k:'cycspin',re:/cadence drill|cadence ladder|high-cadence|spin-ups/,n:'Fast, smooth pedalling',p:[RIDE1,RIDE2],s:['Choose a light gear.','Speed your legs up little by little.','Keep your hips still and your shoulders loose.','Ease off when you begin to bounce, then try again.'],tip:'No cadence reading? Count one knee for 15 seconds and multiply by four.'},
+ {k:'cyclow',re:/low-cadence/,n:'Low-cadence climbs',p:[Object.assign({},RIDE1,{rot:7})],s:['Find a steady hill or add resistance.','Stay seated and use a gear that slows you to about 60 turns a minute.','Push down and pull back smoothly, with a quiet upper body.','Spin easily for four minutes between efforts.'],tip:'Hard on the knees, so build up slowly and stop if they hurt.'},
+ {k:'cycstand',re:/standing climb|sit-and-stand|spin-bike jump/,n:'Riding out of the saddle',p:[RIDE1,STANDB],s:['Move up a gear or two just before you stand.','Come forward off the saddle with your hips over the pedals.','Let the bike rock a little under you while your body stays steady.','Sit back down gently and change to an easier gear.'],tip:'Standing uses more energy. On long climbs, sit for most of it. Keep a spin bike still, it is not made to rock.'},
+ {k:'cycsprint',re:/^sprints$|uphill bike sprint|standing starts/,n:'Bike sprints',p:[Object.assign({},STANDB,{t:-36,ua:104,fa:48})],s:['Warm up well, for at least 10 minutes.','Hold the lower part of the bars, or the bars firmly with bent elbows.','Stand up and drive the pedals as hard as you can.','Sit, spin easily and wait until you are fully recovered.'],tip:'Quality first: stop when your sprints get slower. Choose a clear, straight road or a stationary bike.'},
+ {k:'cycclimb',re:/^hill climbs$|short hill repeats/,n:'Hill climbs',p:[Object.assign({},RIDE1,{rot:7})],s:['Change down before the hill gets steep.','Slide back a little and hold the tops of the bars.','Keep your pedalling smooth and your breathing steady.','Roll back down easily to recover.'],tip:'Start slower than you want to. It is easier to speed up near the top than to hang on.'},
+ {k:'cycrolling',re:/rolling hills ride/,n:'Rolling hills ride',p:[Object.assign({},RIDE1,{rot:5})],s:['Look ahead and change gear before the slope does.','Keep the same effort going up, even if you slow down.','Pedal lightly over the top.','Use the downhills to recover, eat and drink.'],tip:'Charging every small hill will empty your legs early.'},
+ {k:'cycdescend',re:/descending practice/,n:'Descending',p:[Object.assign({},AERO,{rot:-7})],s:['Keep your pedals level and your weight back a little.','Bend your elbows and hold the lower part of the bars, fingers on the brakes.','Look as far ahead as you can.','Brake before a corner, not in it.'],tip:'Ride within your comfort zone. Wet or gravelly roads need much more room.'},
+ {k:'cyccorner',re:/cornering/,n:'Cornering',p:null,s:['Slow down before the bend.','Put the outside pedal at the bottom and press on it.','Lean the bike and look through the corner to where you want to go.','Start pedalling again once the bike is upright.'],tip:'Practise in an empty car park, first one way, then the other.'},
+ {k:'cycbrake',re:/braking practice/,n:'Braking',p:null,s:['Ride at an easy speed in an empty car park.','Slide your hips back and keep your arms strong.','Squeeze both brakes smoothly, a little harder as you slow.','Put a foot down only once you have stopped.'],tip:'The front brake does most of the stopping, but grabbing it can throw you forward.'},
+ {k:'cyconehand',re:/one-hand riding/,n:'One-hand riding and looking back',p:null,s:['Ride in a straight line somewhere quiet.','Rest one hand on your leg for five seconds, then swap.','When that is steady, stretch the arm out as if signalling.','Turn your head to look behind without drifting.'],tip:'Drop the shoulder on the side you are looking towards, and the bike will stay straighter.'},
+ {k:'cycslow',re:/slow-riding/,n:'Slow-riding balance',p:null,s:['Use grass or a quiet car park, in an easy gear.','Ride as slowly as you can in a straight line.','Drag the back brake lightly while you keep pedalling.','Look ahead, not at your front wheel.'],tip:'Good practice for traffic lights and tight trail corners.'},
+ {k:'cycgears',re:/gear-change/,n:'Changing gear',p:null,s:['Use the right-hand lever for small changes and the left for big ones.','Change before you need to, not halfway up the hill.','Keep pedalling, but lightly, as the chain moves.','Aim to keep your legs turning at the same speed.'],tip:'Avoid the biggest ring with the biggest cog, and the smallest with the smallest. Some bikes have only the right lever.'},
+ {k:'cycgravel',re:/gravel or trail/,n:'Gravel or trail riding',p:[Object.assign({},STANDB,{t:-40,ua:112,fa:46})],s:['Let a little air out of your tyres compared with the road.','Keep your elbows and knees bent so the bike can move.','Stand with level pedals over rough ground.','Look where you want to go, not at the rock you want to miss.'],tip:'Take a spare tube, a pump, water and a phone, and tell someone your route.'},
+ {k:'cycgroup',re:/group ride/,n:'Group riding',p:null,s:['Stay about a bike length back until you are used to it.','Ride smoothly: no sudden braking or swerving.','Point out holes and call out cars.','Take short turns at the front and keep the speed the same.'],tip:'Never let your front wheel overlap the back wheel ahead of you.'},
+ {k:'cycrecumbent',re:/recumbent/,n:'Recumbent bike',p:null,s:['Slide the seat so your knee is still slightly bent when the pedal is furthest away.','Rest your back against the seat.','Pedal smoothly with your knees in line with your toes.','Add resistance once it feels easy.'],tip:'A good choice for a sore back or a tired day.'},
+ {k:'cycclass',re:/spin class/,n:'Spin class',p:[GYMB],s:['Arrive early and set the saddle level with your hip bone when you stand beside it.','Set the bars level with the saddle or a little higher.','Always keep some resistance on.','Sit and spin easily whenever you need to.'],tip:'Turn the resistance down before you stop, or use the brake knob. The pedals do not stop when you do.'},
+ {k:'cycbrick',re:/^brick/,n:'Brick: running off the bike',p:[RIDE1,RUN1],s:['In the last five minutes of the ride, spin a lighter gear.','Rack the bike, change your shoes and start running straight away.','Take short, quick steps for the first few minutes.','Settle into an easy pace for about 10 minutes.'],tip:'Your legs will feel like jelly at first. It eases after a few minutes and gets better with practice.'},
+ {k:'cycwarm',re:/warm-up spin|cool-down spin|recovery ride|easy spin/,n:'Easy spinning',p:[RIDE1,RIDE2],s:['Use a light gear and let your legs turn over.','Relax your hands, shoulders and jaw.','To warm up, add a little pace every couple of minutes.','To cool down, do the reverse until your breathing settles.'],tip:'If you cannot chat, it is too hard.'},
+ {k:'cycride',re:/endurance ride|long ride|ride to work/,n:'Steady riding',p:[RIDE1,RIDE2],s:['Set the saddle so your knee is slightly bent at the bottom of the pedal stroke.','Keep a soft bend in your elbows.','Pedal at about 80 to 95 turns a minute.','On longer rides, drink often and eat every 30 to 40 minutes.'],tip:'Wear a helmet and use lights. Add no more than about 10% to your longest ride each week.'},
+ {k:'swimcatch',re:/catch-up|single-arm freestyle|technique drills/,n:'Catch-up and single-arm drills',p:[Object.assign({},SWGLIDE),Object.assign({},SWFREEB,{ua2:0,fa2:0})],s:['Push off with both arms stretched out in front.','Pull with one arm while the other stays still.','Bring that hand back to the front.','Catch-up: swap arms once your hands meet. Single-arm: keep going on the same side.'],tip:'Breathe to the side of the arm that is moving. Fins make it easier.'},
+ {k:'swimtip',re:/fingertip|zipper/,n:'Fingertip drag and zipper',p:[SWFREEA],s:['Swim slow freestyle.','As your arm comes forward, lift your elbow first.','Fingertip drag: trail your fingers along the surface. Zipper: run your thumb up your side to your armpit.','Slide your hand in ahead of your shoulder.'],tip:'Roll your body to make room for the elbow; do not force your shoulder.'},
+ {k:'swimfist',re:/fist drill/,n:'Fist drill',p:[SWFREEB],s:['Close both hands into loose fists.','Swim freestyle, pressing back with your forearms.','Keep your elbows high under the water.','Open your hands for the last few strokes and feel the difference.'],tip:'You will be slow. That is the point.'},
+ {k:'swimside',re:/side kick|six-kick/,n:'Kicking on your side',p:[SWSIDE],s:['Lie on your side with your bottom arm stretched out in front.','Rest your top hand on your hip.','Look at the bottom of the pool and kick gently.','For six-kick switch, take one stroke after six kicks and roll to the other side.'],tip:'Turn your head to breathe; do not lift it. Fins help a lot.'},
+ {k:'swimscull',re:/scull/,n:'Front scull',p:[Object.assign({},SWPULL,{ua:14,fa:42,ua2:6,fa2:34})],s:['Float face down with a pull buoy between your thighs.','Reach forward with your elbows higher than your hands.','Sweep your hands out and in, about shoulder width.','Tilt your palms so you always feel pressure on them.'],tip:'You will only move slowly. Feeling the water is the goal.'},
+ {k:'swimdog',re:/doggy paddle/,n:'Doggy paddle drill',p:[Object.assign({},SWFREEB,{ua2:4,fa2:4})],s:['Lie face down with your arms out in front.','Pull one arm back to your ribs.','Slide it forward again under the water as the other arm pulls.','Roll your body gently from side to side.'],tip:'Keep your face in the water and turn to breathe.'},
+ {k:'swimhead',re:/head-up|sighting/,n:'Head-up swimming and sighting',p:[Object.assign({},SWFREEA,{t:-15,wat:-9,th:172,th2:182})],s:['Swim normal freestyle.','As one hand goes in front, press on it and lift your eyes just above the water.','Look for your target, then turn to breathe.','Put your face straight back in.'],tip:'Lift only your eyes. The higher your head goes, the lower your legs sink. Keep it short if your neck is sore.'},
+ {k:'swimbreathe',re:/both-sides breathing/,n:'Breathing on both sides',p:[SWFREEA],s:['Breathe out through your nose and mouth the whole time your face is in the water.','Roll your body and turn your head with it.','Keep one goggle in the water as you breathe in.','Try every three strokes, or left on one length and right on the next.'],tip:'Never hold your breath to push yourself in the pool. If you run short of air, breathe more often.'},
+ {k:'swimbob',re:/bubbles/,n:'Bubbles and breathing',p:[{wat:-22,flr:1,ua:20,fa:0,rects:[[29,-30,5,66]]},{t:-70,th:5,sh:115,wat:-40.1,flr:1,ua:-10,fa:-10,rects:[[37,-48.1,5,66]]}],s:['Stand in chest-deep water and hold the wall.','Breathe in, then sink until your face is under.','Blow a steady stream of bubbles.','Come up, breathe in and go straight down again.'],tip:'The best first step for nervous swimmers. Go at your own pace.'},
+ {k:'swimfloat',re:/floating/,n:'Floating',p:[Object.assign({},SWBACK,{ua:172,fa:176,ua2:null,th:180,sh:180,th2:null})],s:['Stand in shallow water and take a full breath.','Lean back with your ears in the water and look straight up.','Push your hips up and spread your arms.','Let your legs rise by themselves.'],tip:'Tension makes you sink. To float on your front, put your face in and reach your arms forward.'},
+ {k:'swimglide',re:/push-off/,n:'Push-off and glide',p:[SWWALL,SWGLIDE],s:['Put both feet on the wall with your knees bent, just under the water.','Stretch your arms in front, one hand on top of the other.','Push off hard and squeeze your ears with your arms.','Hold the shape until you slow down, then start to kick.'],tip:'Look straight down. This is free speed on every length.'},
+ {k:'swimturn',re:/turns at the wall/,n:'Turns at the wall',p:null,s:['Open turn: touch the wall, tuck your knees and swing your feet under you.','Flip turn: take a last stroke about an arm\'s length away and roll forward into a tuck.','Plant both feet on the wall.','Push off on your side or back and roll onto your front as you glide.'],tip:'Practise the roll away from the wall first, and blow out through your nose.'},
+ {k:'swimgolf',re:/swim golf/,n:'Swim golf',p:null,s:['Swim 50 metres and count every stroke.','Note your time in seconds.','Add the two numbers together.','Rest, then try to lower the total.'],tip:'Take longer strokes first, then add a little speed. Also called SWOLF.'},
+ {k:'swimfrog',re:/breaststroke kick/,n:'Breaststroke kick with a board',p:[Object.assign({},SWKICK,{th:158,sh:-150,ft:-100,th2:null}),Object.assign({},SWKICK,{th:180,sh:180,th2:null})],s:['Hold the board out in front with straight arms.','Bring your heels up towards your bottom.','Turn your feet out and sweep them around.','Snap your legs together and glide.'],tip:'Keep your knees fairly narrow. If they ache, make the kick smaller.'},
+ {k:'swimvert',re:/vertical kicking/,n:'Vertical kicking',p:[{t:-90,ua:55,fa:-150,th:80,sh:98,ft:85,th2:99,sh2:86,ft2:85,wat:-30,sy:22}],s:['Go to water deeper than you are tall, near the wall.','Cross your arms over your chest.','Kick with small, fast movements from your hips.','Keep your chin above the water for 20 seconds, then rest.'],tip:'Stay within reach of the wall. Use your hands to help until it gets easier.'},
+ {k:'swimdolphin',re:/dolphin/,n:'Dolphin kick',p:[Object.assign({},SWGLIDE,{t:9,ua:-4,fa:-4,th:170,sh:200,ft:190}),Object.assign({},SWGLIDE,{t:-5,ua:2,fa:2,th:186,sh:160,ft:165})],s:['Stretch out with your arms in front.','Press your chest down a little and let your hips rise.','Send the wave down through your legs, which stay together.','Kick both up and down.'],tip:'Small and quick is faster than big. It should not hurt your lower back.'},
+ {k:'swimbackkick',re:/kicking on your back/,n:'Kicking on your back',p:[Object.assign({},SWBACK,{ua:176,fa:178,ua2:null})],s:['Lie on your back with your ears in the water.','Push your hips up to the surface.','Kick from your hips with loose ankles.','Make the water bubble without your knees breaking the surface.'],tip:'Watch the ceiling lines or the lane rope to stay straight.'},
+ {k:'swimkick',re:/kick set/,n:'Kicking with a board',p:[SWKICK],s:['Hold the board with straight, relaxed arms.','Keep your chin low, or put your face in and turn to breathe.','Kick from your hips with nearly straight legs.','Keep the kicks small and steady.'],tip:'If you hardly move, your ankles are probably stiff. Fins will help.'},
+ {k:'swimpull',re:/pull set|hand paddles/,n:'Pulling with a buoy or paddles',p:[SWPULL],s:['Put the buoy between your thighs and squeeze gently.','Reach long in front.','Bend your elbow and press the water straight back.','Finish past your hip and roll to the other side.'],tip:'Start with small paddles or none. Stop if the front of your shoulder hurts.'},
+ {k:'swimfins',re:/with fins/,n:'Swimming with fins',p:[Object.assign({},SWFREEA,{ft:182,ft2:176})],s:['Wet your feet and the fins so they slide on.','Swim easily and kick from your hips.','Point your toes and keep the kick small.','Take them off for the last length and keep the same body position.'],tip:'Great for drills. Short fins are easier on your calves than long ones.'},
+ {k:'swimtwokick',re:/two-kick breast/,n:'Two-kick breaststroke',p:[SWBREAST,SWGLIDE],s:['Do one normal breaststroke pull and breath.','Kick and stretch forward.','Hold the stretch and do a second kick.','Glide, then pull again.'],tip:'Keep your head down between breaths.'},
+ {k:'swimbreast',re:/breaststroke/,n:'Breaststroke',p:[SWBREAST,SWGLIDE],s:['Sweep your hands out and in, no wider than your elbows.','Lift your chest and breathe in as your hands come together.','Bring your heels up, turn your feet out and kick around.','Shoot your arms forward and glide for a second.'],tip:'Pull, breathe, kick, glide. Most people rush the glide.'},
+ {k:'swimsurvival',re:/survival back/,n:'Survival backstroke',p:[Object.assign({},SWBACK,{ua:148,fa:-25,ua2:null,th:172,sh:118,ft:80,th2:null}),Object.assign({},SWBACK,{ua:176,fa:178,ua2:null,th:180,sh:180,th2:null})],s:['Lie on your back with your arms by your sides.','Slide your hands up to your shoulders as your heels drop.','Stretch your arms out, then sweep arms and legs together.','Glide until you slow down.'],tip:'Easy to breathe and very relaxing. A useful stroke if you get tired in open water.'},
+ {k:'swimback',re:/backstroke/,n:'Backstroke',p:[SWBACK],s:['Lie flat with your ears in the water and look straight up.','Lift one arm out thumb first, straight over your shoulder.','Put it in little finger first and pull beside your body.','Roll from side to side and keep a steady kick. For double-arm, move both together.'],tip:'Count your strokes from the flags so you know when the wall is coming.'},
+ {k:'swimfly',re:/^butterfly$/,n:'Butterfly',p:[Object.assign({},SWGLIDE,{t:12,ua:-6,fa:2,th:170,sh:200,ft:190}),Object.assign({},SWGLIDE,{t:-20,ua:-165,fa:-178,th:176,sh:162,ft:165,wat:-7})],s:['Press your chest down as your arms go in.','Kick once as your hands enter.','Pull back under your body and breathe with your chin on the water.','Kick again as your arms swing forward over the surface.'],tip:'Swim a few good strokes at a time. Single-arm butterfly is a good way to learn.'},
+ {k:'swimsidestroke',re:/sidestroke/,n:'Sidestroke',p:[Object.assign({},SWSIDE,{wat:-9,ua:100,fa:150,th:156,sh:192,th2:201,sh2:170}),Object.assign({},SWSIDE,{th:180,sh:180,th2:null})],s:['Lie on your side with your bottom arm stretched ahead.','Pull the bottom hand to your chest as the top hand meets it.','Open your legs like scissors and snap them together.','Stretch out and glide.'],tip:'Keep your face out of the water the whole time. Restful for long distances.'},
+ {k:'swimtread',re:/treading water/,n:'Treading water',p:[{t:-88,ua:28,fa:-8,ua2:150,fa2:188,th:42,sh:132,ft:120,th2:112,sh2:96,ft2:80,wat:-29,sy:26}],s:['Stay upright with your chin at the surface.','Sweep your hands side to side with your palms tilted.','Circle your legs like a breaststroke kick, one at a time.','Breathe slowly and stay relaxed.'],tip:'Slow, wide movements use less energy than fast ones.'},
+ {k:'swimjog',re:/aqua jog/,n:'Aqua jogging',p:[Object.assign({},RUN1,{t:-86,ft:20,wat:-28,sy:30})],s:['Wear a float belt in the deep end.','Lean very slightly forward from your ankles.','Run with high knees and push your feet down and back.','Pump your arms with loose fists.'],tip:'Go by effort, not speed: you will hardly move forward. Good when your legs are sore.'},
+ {k:'swimwalk',re:/water walking/,n:'Water walking',p:[Object.assign({},WALK1,{wat:-12,flr:1})],s:['Stand in water between your waist and chest.','Walk with long steps, heel first.','Push the water with your hands as you go.','Try sideways and backwards too.'],tip:'Stay tall and do not lean forward. Water shoes help on slippery floors.'},
+ {k:'swimmedley',re:/medley/,n:'Individual medley',p:null,s:['Swim butterfly first.','Then backstroke.','Then breaststroke.','Finish with freestyle.'],tip:'Swap butterfly for any stroke you like until you have learned it.'},
+ {k:'swimopen',re:/open-water/,n:'Open-water swimming',p:[Object.assign({},SWFREEA,{t:-10,wat:-6})],s:['Pick a patrolled beach or a known swimming spot, and check the weather and water.','Get in slowly and let your breathing settle before you swim.','Swim along the shore, looking up every few strokes.','Get out before you feel cold or tired.'],tip:'Never swim alone. At the beach, stay between the flags and ask the lifeguards about rips.'},
+ {k:'swimtrial',re:/400 m time trial/,n:'400 m time trial',p:[SWFREEA],s:['Warm up with 300 to 400 metres and a few quick 25s.','Start at a pace that feels almost too easy.','Hold it, and pick up in the last 100.','Write down your time and cool down.'],tip:'Your average time for each 100 is a good guide for threshold sets.'},
+ {k:'swimset',re:/swim intervals|build swims|descending set|swim pyramid|threshold 100|swim sprints|negative-split/,n:'Swim sets',p:[SWFREEA,SWFREEB],s:['Warm up for at least 200 metres.','Read the set: 8 × 50 m, 20 s rest means eight swims of 50 with 20 seconds at the wall after each.','Watch the pool clock and leave on time.','Keep your stroke long, even when you go faster.'],tip:'If your times fall away, rest longer or stop the set early.'},
+ {k:'swimfree',re:/warm-up swim|cool-down swim|front crawl|continuous swim/,n:'Freestyle (front crawl)',p:[SWFREEA,SWFREEB],s:['Stretch out long and look at the bottom of the pool.','Reach forward, bend your elbow and press the water back past your hip.','Roll your body and turn your head to breathe.','Breathe out steadily under the water.'],tip:'Slow down to go further. If you run out of breath, you are usually swimming too fast or holding your breath.'},
  {k:'skierg',re:/skierg/,n:'SkiErg',p:[{t:-88,th:88,sh:92,ua:-50,fa:-60,rects:[[27,-49,3,86]],lns:[[16,-48,27,-48]]},{t:-42,th:66,sh:112,ua:95,fa:80,rects:[[45,-51.6,3,86]],lns:[[21,9,45,-48]]}],s:['Stand tall an arm\'s length from the machine, hands high on the handles.','Pull down by folding at the hips and squeezing your stomach.','Finish with your hands past your thighs and your knees softly bent.','Stand back up tall as your arms float up.'],tip:'Your trunk does the work and your arms finish it. Long, steady pulls beat short, fast ones.'},
  {k:'sledpush',re:/sled push/,n:'Sled push',p:[{t:-22,ua:4,fa:4,th:48,sh:122,th2:126,sh2:140,ft2:60,rects:[[51,-14,3,40],[45,26,20,5]]}],s:['Hold the posts with straight arms, or bend your arms and lean your shoulders in.','Lean your whole body forward in one line.','Drive the floor away with short, strong steps.','Keep it moving: starting it again is the hardest part.'],tip:'Shoes with good grip matter more than strength here. Start lighter than you think.'},
  {k:'sledpull',re:/sled pull/,n:'Sled pull',p:[{t:-100,th:58,sh:112,ua:35,fa:-5,rects:[[40,22,15,10]],lns:[[21,-19,40,25]]},{t:-118,th:42,sh:122,ua:140,fa:-15,rects:[[40,17,15,10]],lns:[[-9,-16,40,20]]}],s:['Face the sled with the rope pulled tight and sit your hips back.','Pull the rope in with long, hand-over-hand pulls.','Lean back and use your bodyweight, not only your arms.','Step back as you pull if you have the space, then walk forward and go again.'],tip:'Keep the loose rope away from your feet.'},
@@ -1713,7 +1803,45 @@ var LIB={
   ['cyc-sprints','Sprints','8 × 15 s','All-out, then spin easy for at least 1 min between.',1],
   ['cyc-cadence','Cadence drills','5 × 1 min fast spin','Light gear, spin as fast as you can stay smooth, no bouncing.',1],
   ['cyc-indoor','Stationary bike intervals','8 × 30 s hard, 90 s easy','Raise the resistance for the hard parts.',1],
-  ['cyc-commute','Ride to work or the shops','20–40 min','Easy riding still counts. Helmet on.',1]],
+  ['cyc-commute','Ride to work or the shops','20–40 min','Easy riding still counts. Helmet on.',1],
+  ['cyc-recovery','Recovery ride','20–40 min','So easy it feels pointless. That is the right effort.',1],
+  ['cyc-long','Long ride','2–4 hours','Easy to steady. Eat something every 30–40 minutes.',1],
+  ['cyc-rolling','Rolling hills ride','45–90 min','Keep the effort even; change gear before each rise.',1],
+  ['cyc-group','Group ride','60–120 min','Hold a steady line, call out hazards, no sudden braking.',1],
+  ['cyc-gravel','Gravel or trail ride','45–90 min','Loose grip, soft elbows, look well ahead.',1],
+  ['cyc-spinclass','Spin class','30–45 min','Set the bike up first, and choose your own resistance.',1],
+  ['cyc-recumbent','Recumbent bike','20–30 min','Back supported, knee slightly bent at full stretch. Kind to a sore back.',1],
+  ['cyc-sweet','Sweet spot intervals','3 × 10 min, 5 min easy','Just below the hardest pace you could hold for an hour.',1],
+  ['cyc-threshold','Threshold intervals','3 × 8 min, 4 min easy','The hardest pace you could hold for about an hour.',1],
+  ['cyc-overunder','Over-unders','3 × 9 min, 5 min easy','2 min just under your limit, 1 min just over, three times.',1],
+  ['cyc-4x4','Norwegian 4 × 4','4 × 4 min hard, 3 min easy','Hard enough that you can only say a word or two by the end.',1],
+  ['cyc-vo2','One-minute repeats','2 × 5 × 1 min hard, 1 min easy','Strong and even. Rest 5 min between the two sets.',1],
+  ['cyc-3030','30/30 intervals','2 × 8 × 30 s hard, 30 s easy','Hard, not flat out. 5 min easy between sets.',1],
+  ['cyc-4020','40/20 intervals','2 × 6 × 40 s hard, 20 s easy','Tougher than 30/30s. Start below the pace you think you can hold.',1],
+  ['cyc-tabata','Bike Tabata','8 × 20 s hard, 10 s easy','Four very hard minutes. Warm up for at least 10 min first.',1],
+  ['cyc-pyramid','Pyramid intervals','1-2-3-2-1 min hard','Rest for as long as the effort you just did.',1],
+  ['cyc-progress','Progressive ride','30 min, harder every 10 min','Easy, then steady, then comfortably hard.',1],
+  ['cyc-play','Free-play ride','30–40 min','Speed up to a sign or tree, then roll easy until you are ready.',1],
+  ['cyc-lowcad','Low-cadence climbs','4 × 4 min at 55–65 rpm','Big gear, seated, smooth circles. Stop if your knees complain.',1],
+  ['cyc-shorthills','Short hill repeats','8 × 45 s, roll back down','Strong and seated, standing for the last 10 s.',1],
+  ['cyc-sitstand','Sit-and-stand climbs','4 × 4 min','Sit for 45 s, stand for 15 s, at the same speed.',1],
+  ['cyc-hillsprint','Uphill bike sprints','6 × 10 s, 3 min easy','Seated or standing, everything you have, then full rest.',1],
+  ['cyc-starts','Standing starts','5 × 10 s, 3 min easy','Big gear from a slow roll. Stand up and drive.',1],
+  ['cyc-jumps','Spin-bike jumps','4 × 1 min','Up for 4 to 8 pedal strokes, down for the same. Smooth, no bouncing.',1],
+  ['cyc-oneleg','One-leg pedalling','4 × 30 s each leg','Indoors only. Aim for no clunk at the top.',1],
+  ['cyc-ladder','Cadence ladder','1 min each at 80, 90, 100, 110 rpm','Light gear. Stay still in the saddle as you speed up.',1],
+  ['cyc-spinups','Spin-ups','6 × 20 s','Speed your legs up smoothly until you just start to bounce, then ease off.',1],
+  ['cyc-highcad','High-cadence spin','3 × 5 min at 95–105 rpm','Easy gear, quiet upper body.',1],
+  ['cyc-corner','Cornering practice','10 min','Brake before the bend, outside pedal down, look where you want to go.',1],
+  ['cyc-brake','Braking practice','10 stops','Both brakes, weight back, squeeze instead of grabbing.',1],
+  ['cyc-onehand','One-hand riding and looking back','10 min','Needed for signalling. Practise away from traffic.',1],
+  ['cyc-descend','Descending practice','4–6 easy descents','Low and loose, pedals level, brake before the corners.',1],
+  ['cyc-slow','Slow-riding balance','10 × 10 m','As slowly as you can without putting a foot down.',1],
+  ['cyc-gears','Gear-change practice','15 min','Change early and pedal lightly as it shifts.',1],
+  ['cyc-tt','10 km time trial','1 × 10 km','Start under control and finish with nothing left.',1],
+  ['cyc-ftp','20-minute test','1 × 20 min','The best even effort you can hold. Every 6–8 weeks is plenty.',1],
+  ['cyc-ramp','Ramp test','10–20 min','A little harder every minute until you cannot hold it.',1],
+  ['cyc-brick','Brick: run off the bike','10 min easy run','Straight after a ride. Heavy legs are normal and soon pass.',1]],
  swim:[
   ['swim-warm','Easy warm-up swim','200 m','Any stroke, relaxed, long strokes.',1],
   ['swim-cool','Cool-down swim','100–200 m','Very easy, any stroke.',1],
@@ -1726,7 +1854,45 @@ var LIB={
   ['swim-breast','Breaststroke','4 × 50 m','Pull, breathe, kick, glide. Keep the glide.',1],
   ['swim-back','Backstroke','4 × 50 m','Ears in the water, hips high, straight-arm recovery.',1],
   ['swim-aquajog','Aqua jogging','20 min','Run in the deep end; good for sore legs.',1],
-  ['swim-tread','Treading water','4 × 1 min','Calm, steady kick and sculling hands.',1]],
+  ['swim-tread','Treading water','4 × 1 min','Calm, steady kick and sculling hands.',1],
+  ['swim-catchup','Catch-up drill','4 × 25 m','One hand waits out in front until the other joins it.',1],
+  ['swim-fingertip','Fingertip drag','4 × 25 m','Trail your fingertips along the surface with a high elbow.',1],
+  ['swim-zipper','Zipper drill','4 × 25 m','Run your thumb up your side as if doing up a zip.',1],
+  ['swim-fist','Fist drill','4 × 25 m','Swim with closed fists and feel your forearms hold the water.',1],
+  ['swim-sidekick','Side kick drill','4 × 25 m','On your side, bottom arm out in front, top arm on your hip.',1],
+  ['swim-switch','Six-kick switch','4 × 25 m','Six kicks on one side, one stroke, six kicks on the other.',1],
+  ['swim-onearm','Single-arm freestyle','4 × 25 m, swapping arms','One arm strokes, the other stays in front.',1],
+  ['swim-scull','Front scull','4 × 25 m','Arms in front, small sideways sweeps. Hold the water.',1],
+  ['swim-dog','Doggy paddle drill','4 × 25 m','Reach and pull without your arms leaving the water.',1],
+  ['swim-headup','Head-up freestyle','4 × 15 m','Chin on the water, strong kick. Short distances only.',1],
+  ['swim-breathing','Both-sides breathing','4 × 50 m','Breathe every 3 strokes, or swap sides each length.',1],
+  ['swim-bubbles','Bubbles and breathing','2 × 10 breaths','Breathe out under the water, in above it. Hold the wall.',1],
+  ['swim-float','Floating on your front and back','4 × 20 s','Relax, chest full of air, let your legs rise.',1],
+  ['swim-glide','Push-off and glide','8 × 5 m','Squeeze your ears with your arms and hold a long, thin shape.',1],
+  ['swim-turns','Turns at the wall','8 turns','Open turn or flip turn, then a strong push-off.',1],
+  ['swim-sighting','Sighting practice','4 × 50 m','Lift just your eyes to look ahead every 6–8 strokes.',1],
+  ['swim-golf','Swim golf','6 × 50 m','Add your strokes and seconds together. Try to lower the score.',1],
+  ['swim-backkick','Kicking on your back','4 × 50 m','Hips up, knees under the water, arms long or by your sides.',1],
+  ['swim-vertkick','Vertical kicking','6 × 20 s','In deep water, small fast kicks to keep your chin up.',1],
+  ['swim-dolphin','Dolphin kick','4 × 25 m','Both legs together. The wave starts at your chest.',1],
+  ['swim-frogkick','Breaststroke kick with a board','4 × 25 m','Heels up, feet out, sweep round and squeeze together.',1],
+  ['swim-fins','Swim with fins','4 × 50 m','Kick from the hips with loose ankles. Do not overgrip the water.',1],
+  ['swim-paddles','Swim with hand paddles','4 × 50 m','Long, slow pulls. Stop if your shoulders ache.',1],
+  ['swim-fly','Butterfly','4 × 25 m','Two kicks for every pull. Short distances, good form.',1],
+  ['swim-side','Sidestroke','4 × 50 m','Reach, pull to your chest, scissor kick and glide.',1],
+  ['swim-survival','Survival backstroke','4 × 50 m','Hands and feet move together, then a long glide.',1],
+  ['swim-doubleback','Double-arm backstroke','4 × 25 m','Both arms together. Opens the chest and shoulders.',1],
+  ['swim-twokick','Two-kick breaststroke','4 × 25 m','One pull, two kicks. Teaches a longer glide.',1],
+  ['swim-im','Individual medley (IM)','4 × 100 m, 30 s rest','Butterfly, backstroke, breaststroke, freestyle: 25 m each.',1],
+  ['swim-build','Build swims','6 × 50 m, 20 s rest','Start each one easy and finish it fast.',1],
+  ['swim-descend','Descending set','4 × 100 m, 20 s rest','Each 100 a little quicker than the last.',1],
+  ['swim-pyramid','Swim pyramid','50-100-150-100-50 m','20 s rest between each. Same steady pace all the way.',1],
+  ['swim-threshold','Threshold 100s','8 × 100 m, 15 s rest','The fastest pace you can repeat for all eight.',1],
+  ['swim-sprints','Swim sprints','8 × 25 m, 40 s rest','Fast and tidy. Full rest so each one is quick.',1],
+  ['swim-negative','Negative-split swim','2 × 200 m, 40 s rest','Swim the second half faster than the first.',1],
+  ['swim-trial','400 m time trial','1 × 400 m','Even pace, then write down your time. Once a month.',1],
+  ['swim-open','Open-water swim','15–30 min','Never alone. Stay near the shore, with a bright cap and a float.',1],
+  ['swim-walk','Water walking','10–20 min','Waist to chest deep. Tall posture, long steps, arms pushing.',1]],
  hike:[
   ['hike-trail','Trail hike','60–120 min','Steady pace on dirt paths. Water, snack and a phone.',1],
   ['hike-hills','Hill hike','2–3 hours with 300–600 m of climbing','Slow and steady up the climbs; you should still be able to talk.',1],
@@ -1837,13 +2003,29 @@ var READY=[
  {id:'cyc-recovery',cat:'cyc',n:'Easy recovery spin',d:'30 min',e:'A bike or stationary bike',i:'Flushes out tired legs without adding fatigue. Keep it genuinely easy.',x:[['cyc-warm','5 min'],['cyc-easy','20 min'],['cyc-cool','5 min']]},
  {id:'cyc-endurance',cat:'cyc',n:'Endurance ride',d:'75 min',e:'A bike, water and a snack',i:'Builds the aerobic base that carries you through long trek days.',x:[['cyc-warm','10 min'],['cyc-endurance','60 min'],['cyc-cool','5 min']]},
  {id:'cyc-hills',cat:'cyc',n:'Hill climbs',d:'45 min',e:'A bike and a hill, or a stationary bike',i:'Leg strength for climbs. Stay seated for the long climbs, stand for the short ones.',x:[['cyc-warm','10 min'],['cyc-hills','5 × 3 min'],['cyc-standing','4 × 1 min'],['cyc-cool','5 min']]},
- {id:'cyc-intervals',cat:'cyc',n:'Indoor bike intervals',d:'35 min',e:'A stationary bike',i:'A hard, short session for fitness. Not on a tired work day.',x:[['cyc-warm','10 min'],['cyc-cadence','3 × 1 min fast spin'],['cyc-intervals','5 × 2 min hard, 2 min easy'],['cyc-cool','5 min']]},
+ {id:'cyc-intervals',cat:'cyc',n:'Indoor bike intervals',f:{t:'interval',w:120,s:120,r:5},d:'35 min',e:'A stationary bike',i:'A hard, short session for fitness. Not on a tired work day.',x:[['cyc-warm','10 min',1],['cyc-cadence','3 × 1 min fast spin',1],['cyc-intervals','5 × 2 min hard, 2 min easy'],['cyc-cool','5 min',1]]},
  {id:'cyc-sprints',cat:'cyc',n:'Sprint session',d:'25 min',e:'A bike or stationary bike',i:'Short and sharp. Recover fully between sprints so each one is fast.',x:[['cyc-warm','8 min'],['cyc-sprints','8 × 15 s'],['cyc-easy','5 min'],['cyc-cool','5 min']]},
+ {id:'cyc-first',cat:'cyc',n:'First ride back',d:'25 min',e:'A bike or stationary bike',i:'For anyone new to it or coming back after a break. Everything should feel easy.',x:[['cyc-warm','5 min'],['cyc-gears','5 min of changing up and down'],['cyc-easy','10 min'],['cyc-cool','5 min']]},
+ {id:'cyc-smooth',cat:'cyc',n:'Smooth pedalling',d:'35 min',e:'A stationary bike or trainer',i:'A lighter session that makes every other ride easier. Quick legs, still hips.',x:[['cyc-warm','8 min'],['cyc-ladder','1 min each at 80, 90, 100, 110 rpm'],['cyc-oneleg','4 × 30 s each leg'],['cyc-spinups','6 × 20 s'],['cyc-highcad','5 min at 95–105 rpm'],['cyc-cool','5 min']]},
+ {id:'cyc-sweetspot',cat:'cyc',n:'Sweet spot',f:{t:'interval',w:600,s:300,r:3},d:'60 min',e:'A bike or stationary bike',i:'A lot of fitness for the time, without wrecking you for tomorrow. New to it? Do 3 × 5 minutes.',x:[['cyc-warm','10 min',1],['cyc-sweet','3 × 10 min, 5 min easy'],['cyc-cool','8 min',1]]},
+ {id:'cyc-norwegian',cat:'cyc',n:'Norwegian 4 × 4',f:{t:'interval',w:240,s:180,r:4},d:'45 min',e:'A bike or stationary bike',i:'A well-known session for heart and lung fitness. Hard, so once a week at most and not after a night shift.',x:[['cyc-warm','10 min',1],['cyc-4x4','4 × 4 min hard, 3 min easy'],['cyc-cool','8 min',1]]},
+ {id:'cyc-30s',cat:'cyc',n:'30/30s',f:{t:'interval',w:30,s:30,r:10},d:'30 min',e:'A stationary bike is easiest',i:'Ten rounds of 30 seconds hard and 30 seconds easy. Feeling good? Rest 5 minutes and run the timer again.',x:[['cyc-warm','10 min',1],['cyc-3030','10 × 30 s hard, 30 s easy'],['cyc-cool','8 min',1]]},
+ {id:'cyc-strength',cat:'cyc',n:'Strength climbs',d:'55 min',e:'A steady hill, or a bike with resistance',i:'Leg strength on the bike, handy for trek climbs. Skip this one if your knees are sore.',x:[['cyc-warm','10 min'],['cyc-lowcad','4 × 4 min at 55–65 rpm'],['cyc-sitstand','2 × 4 min'],['cyc-easy','5 min'],['cyc-cool','5 min']]},
+ {id:'cyc-skills',cat:'cyc',n:'Bike skills',d:'40 min',e:'A bike and an empty car park or oval',i:'Confidence for roads and paths. Go slowly, and wear your helmet and gloves.',x:[['cyc-warm','5 min'],['cyc-slow','10 × 10 m'],['cyc-brake','10 stops'],['cyc-corner','10 min, both ways'],['cyc-onehand','5 min'],['cyc-cool','5 min']]},
+ {id:'cyc-weekend',cat:'cyc',n:'Long weekend ride',d:'2.5 hours',e:'A bike, 2 bottles, food, spare tube',i:'Easy miles for a day off. Turn back while you still feel good, then stretch.',x:[['cyc-warm','10 min'],['cyc-long','2 hours'],['cyc-cool','10 min'],['mob-hipflexor','45 s each side'],['mob-hamstring','45 s each side']]},
  {id:'swim-start',cat:'swim',n:'Swim starter',d:'25 min',e:'A pool, goggles',i:'About 600 m in all. Rest at the wall as long as you need.',x:[['swim-warm','100 m'],['swim-free','4 × 50 m, 30 s rest'],['swim-kick','4 × 25 m'],['swim-breast','2 × 50 m'],['swim-cool','100 m']]},
  {id:'swim-technique',cat:'swim',n:'Technique session',d:'35 min',e:'A pool, kickboard, pull buoy',i:'Smoother strokes make every swim easier. Go slowly and tidily.',x:[['swim-warm','200 m'],['swim-drills','6 × 25 m'],['swim-kick','4 × 50 m'],['swim-pull','4 × 50 m'],['swim-cool','100 m']]},
  {id:'swim-endurance',cat:'swim',n:'Endurance swim',d:'40 min',e:'A pool, goggles',i:'One long steady swim. Change strokes whenever you need a break.',x:[['swim-warm','200 m'],['swim-continuous','25 min'],['swim-cool','100 m']]},
  {id:'swim-intervals',cat:'swim',n:'Swim intervals',d:'35 min',e:'A pool, goggles',i:'Hold the same pace on every 50; if it slows, rest a little longer.',x:[['swim-warm','200 m'],['swim-intervals','8 × 50 m, 20 s rest'],['swim-back','4 × 50 m'],['swim-cool','100 m']]},
  {id:'swim-recovery',cat:'swim',n:'Pool recovery',d:'30 min',e:'A pool with a deep end',i:'For sore legs after a long walk or run. Everything easy.',x:[['swim-aquajog','15 min'],['swim-continuous','10 min easy'],['swim-tread','2 × 1 min']]},
+ {id:'swim-first',cat:'swim',n:'Water confidence',d:'25 min',e:'A shallow pool, goggles, kickboard',i:'For new or nervous swimmers. Stay where you can stand, and take as long as you like.',x:[['swim-walk','5 min'],['swim-bubbles','2 × 10 breaths'],['swim-float','4 × 20 s'],['swim-glide','6 × 5 m'],['swim-kick','4 × 15 m']]},
+ {id:'swim-drillset',cat:'swim',n:'Freestyle drill set',d:'40 min',e:'A pool, fins help',i:'About 1000 m. Swim one easy length of normal freestyle after each drill and feel what changed.',x:[['swim-warm','200 m'],['swim-sidekick','4 × 25 m'],['swim-switch','4 × 25 m'],['swim-catchup','4 × 25 m'],['swim-fingertip','4 × 25 m'],['swim-fist','4 × 25 m'],['swim-free','4 × 50 m, 20 s rest'],['swim-cool','100 m']]},
+ {id:'swim-pyramid',cat:'swim',n:'Swim pyramid',d:'35 min',e:'A pool, goggles',i:'About 850 m. Up and back down with short rests, all at one steady pace.',x:[['swim-warm','200 m'],['swim-kick','2 × 50 m'],['swim-pyramid','50-100-150-100-50 m'],['swim-cool','100 m']]},
+ {id:'swim-speed',cat:'swim',n:'Short and fast',d:'30 min',e:'A pool, goggles',i:'About 800 m. Fast 25s with plenty of rest. Stop when your stroke gets untidy.',x:[['swim-warm','200 m'],['swim-build','4 × 50 m, 20 s rest'],['swim-sprints','8 × 25 m, 40 s rest'],['swim-back','2 × 50 m easy'],['swim-cool','100 m']]},
+ {id:'swim-hundreds',cat:'swim',n:'Threshold 100s',d:'45 min',e:'A pool with a clock',i:'About 1300 m. The swimmer\'s tempo run: hold the same time for every 100.',x:[['swim-warm','200 m'],['swim-drills','4 × 25 m'],['swim-threshold','8 × 100 m, 15 s rest'],['swim-pull','2 × 50 m easy'],['swim-cool','100 m']]},
+ {id:'swim-strokes',cat:'swim',n:'All the strokes',d:'40 min',e:'A pool, kickboard',i:'About 900 m. A change from freestyle that works different muscles. Swap out any stroke you do not know yet.',x:[['swim-warm','200 m'],['swim-dolphin','4 × 25 m'],['swim-back','4 × 50 m'],['swim-breast','4 × 50 m'],['swim-im','1 × 100 m, any order'],['swim-cool','100 m']]},
+ {id:'swim-openprep',cat:'swim',n:'Open-water practice',d:'40 min',e:'A pool, goggles',i:'About 1000 m. Pool practice for lakes and the sea: looking ahead, breathing both sides and swimming without stopping.',x:[['swim-warm','200 m'],['swim-sighting','4 × 50 m'],['swim-breathing','4 × 50 m'],['swim-negative','1 × 300 m, second half faster'],['swim-tread','2 × 1 min'],['swim-cool','100 m']]},
+ {id:'swim-gentle',cat:'swim',n:'No-swimming water workout',d:'30 min',e:'A pool, float belt for the deep end',i:'Easy on the joints and no strokes needed. Good after a big hike or a run of shifts.',x:[['swim-walk','8 min'],['swim-aquajog','12 min'],['swim-tread','4 × 1 min'],['swim-float','2 min']]},
  {id:'hike-begin',cat:'hike',n:'Beginner trail hike',d:'90 min',e:'Walking shoes or boots, water, snack',i:'Your first longer hikes. Pick a marked trail, keep a steady pace and stop for a drink every 30 minutes.',x:[['run-warmwalk','10 min'],['hike-trail','70 min'],['mob-calf','45 s each side'],['mob-hamstring','45 s each side']]},
  {id:'hike-hills',cat:'hike',n:'Hill hike',d:'2.5 hours',e:'Boots, poles if you have them, water and food',i:'Builds the climbing legs and lungs for trek days. Go slowly on the steep parts.',x:[['run-warmwalk','10 min'],['hike-hills','2 hours with 300–600 m of climbing'],['hike-downhill','20 min of descending'],['mob-hipflexor','45 s each side'],['mob-quad','45 s each side']]},
  {id:'hike-pack',cat:'hike',n:'Pack conditioning hike',d:'3 hours',e:'Boots, a pack with 8–12 kg, poles',i:'Gets your shoulders, hips and feet used to carrying weight for hours. Add 1–2 kg every couple of weeks.',x:[['hike-pack','2.5 hours, 8–12 kg'],['hike-poles','on the climbs and descents'],['mob-child','60 s'],['mob-calf','45 s each side']]},
