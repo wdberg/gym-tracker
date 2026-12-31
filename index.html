@@ -192,6 +192,11 @@ body.resting .app{padding-bottom:170px}
 .tpill{border:0; cursor:pointer; background:var(--accent); color:var(--accent-ink); font-variant-numeric:tabular-nums}
 /* Workouts */
 .app > .linkbtn{align-self:flex-start}
+.stp{display:flex; flex-direction:column; gap:10px} .stp h3,.stp p{margin:0} .stp > .btnp{align-self:flex-start}
+.stp .clock{font:700 88px/.95 var(--display); font-variant-numeric:tabular-nums; color:var(--mode)} .stp.resting-now .clock{color:var(--muted)}
+.stl1{font:700 22px/1.2 var(--display); text-transform:uppercase; letter-spacing:.02em} .stl2{font-size:18px; font-weight:600; min-height:2.6em}
+.stbig{flex:1; min-height:60px; font-size:18px} .stpast{border-top:1px solid var(--line); padding-top:10px} .stpast .lift:first-of-type{border-top:0}
+.term{border-top:1px solid var(--line); padding:10px 0} .term p{margin:2px 0 0} h2 + .term{border-top:0}
 .chips{display:flex; flex-wrap:wrap; gap:6px}
 .chips .btnp[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
 .ct{font-variant-numeric:tabular-nums; opacity:.7; font-weight:600; margin-left:2px}
@@ -224,7 +229,7 @@ body.resting .app{padding-bottom:170px}
 .musicedit label{font:600 13px/1.2 var(--body,system-ui); letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
 .musicedit input{width:100%; min-height:46px; border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:var(--bg)}
 
-.xdone{margin:8px 0}
+.xdone{margin:8px 0} .btnrow .xdone{margin:0}
 .xdone[aria-pressed="true"]{background:var(--done,#2e7d32); color:#fff; border-color:transparent}
 
 nav.tabs{
@@ -245,7 +250,7 @@ nav.tabs a[aria-current="page"]{color:var(--ink); background:var(--surface2); bo
 <script>
 (function(){
 'use strict';
-var APP_VERSION='2.16.0';
+var APP_VERSION='2.17.0';
 
 /* ---------- dates ---------- */
 function pad(n){return String(n).padStart(2,'0')}
@@ -849,9 +854,9 @@ var QUICK=[
  {n:'3. Legs for runners',d:'20 min',e:'No equipment',i:'Build strong legs without leaving you too sore to run.',x:[['Squat','3 × 15'],['Split squat','3 × 10 each leg'],['Single-leg calf raise','3 × 15 each leg'],['Glute bridge','3 × 12'],['Wall sit','2 × 45 s']]},
  {n:'4. Upper body, no gear',d:'25 min',e:'Sturdy table or chair, a towel',i:'Rest 60 s between sets.',x:[['Push-up','4 × as many as you can minus 2'],['Table or towel door row','4 × 10'],['Pike push-up','3 × 8'],['Chair dip','3 × 10'],['Hollow body hold','3 × 20 s']]},
  {n:'5. Core + stability',d:'20 min',e:'No equipment',i:'Slow and controlled. Finish with 5 minutes of easy stretching.',x:[['Dead bug','3 × 10 each side'],['Side plank','3 × 30 s each side'],['Bird dog','3 × 10 each side'],['Glute bridge march','3 × 12'],['Hollow body hold','3 × 20 s']]},
- {n:'6. 20-minute EMOM',d:'20 min',e:'No equipment',i:'Every minute on the minute: do the reps, rest for what is left of the minute. Repeat the 4-minute cycle 5 times.',x:[['Minute 1','12 squats'],['Minute 2','8 push-ups'],['Minute 3','10 reverse lunges'],['Minute 4','30 s plank']]},
+ {n:'6. 20-minute EMOM',f:{t:'emom',r:20,a:1},d:'20 min',e:'No equipment',i:'Every minute on the minute: do the reps, rest for what is left of the minute. Repeat the 4-minute cycle 5 times.',x:[['Minute 1','12 squats'],['Minute 2','8 push-ups'],['Minute 3','10 reverse lunges'],['Minute 4','30 s plank']]},
  {n:'7. Backpack strength',d:'30 min',e:'A backpack loaded with 8–10 kg',i:'Also good practice for trek days. Rest 60 s between sets, then finish with a 5-minute walk.',x:[['Backpack squat','4 × 12'],['Backpack lunge','3 × 10 each leg'],['Backpack bent-over row','3 × 10'],['Push-up','3 × as many as you can minus 2'],['Calf raise','3 × 15']]},
- {n:'8. Low-impact circuit',d:'25 min',e:'No equipment',i:'4 rounds. 40 s work, 20 s rest between moves, 1 minute rest between rounds.',x:[['Squat','40 s'],['Push-up','40 s'],['Mountain climber','40 s'],['Alternating reverse lunge','40 s'],['Plank shoulder tap','40 s']]},
+ {n:'8. Low-impact circuit',f:{t:'interval',w:40,s:20,r:4,g:60},d:'25 min',e:'No equipment',i:'4 rounds. 40 s work, 20 s rest between moves, 1 minute rest between rounds.',x:[['Squat','40 s'],['Push-up','40 s'],['Mountain climber','40 s'],['Alternating reverse lunge','40 s'],['Plank shoulder tap','40 s']]},
  {n:'9. Kettlebell full body',d:'30 min',e:'One kettlebell',i:'4 rounds, rest 75 s between rounds.',x:[['Goblet squat','10'],['Overhead press','6 each arm'],['Bent-over row','8 each arm'],['Romanian deadlift','10'],['Suitcase carry or hold','30 s each side']]},
  {n:'10. Recovery flow',d:'20 min',e:'No equipment',i:'For tired legs or a heavy work day. Move slowly and breathe.',x:[['Easy walk','8–10 min'],['Cat-cow','10'],['World\'s greatest stretch','5 each side'],['Hip flexor stretch','45 s each side'],['Hamstring stretch','45 s each side'],['Calf stretch','45 s each side'],['Figure-4 glute stretch','45 s each side'],['Child\'s pose','60 s']]}
 ];
@@ -913,6 +918,7 @@ function hframe(p,ox,idx,mode){
   s+='<circle class="hd" cx="'+(o.head[0]+dx).toFixed(1)+'" cy="'+(o.head[1]+dy).toFixed(1)+'" r="6"/>';
   s+=L3(o.sh,o.el,o.wr,'arm');
   if(p.bar){var by=(o.wr[1]+dy-1).toFixed(1); s+='<line class="hb" x1="'+(o.wr[0]+dx-16).toFixed(1)+'" y1="'+by+'" x2="'+(o.wr[0]+dx+16).toFixed(1)+'" y2="'+by+'"/>'}
+  if(p.wb){var bl=hadd(o.wr,p.fa,5); s+='<circle class="kb" cx="'+(bl[0]+dx).toFixed(1)+'" cy="'+(bl[1]+dy).toFixed(1)+'" r="5"/>'}
   if(p.kb){s+='<circle class="kb" cx="'+(o.wr[0]+dx).toFixed(1)+'" cy="'+(o.wr[1]+dy+4).toFixed(1)+'" r="5"/>'}
   if(mode!=='wrist') s+='<line class="fl" x1="'+(ox+4)+'" y1="'+g1.toFixed(1)+'" x2="'+(ox+96)+'" y2="'+g2.toFixed(1)+'"/>';
   (p.lns||[]).forEach(function(l){s+='<line class="pl" x1="'+(l[0]+dx).toFixed(1)+'" y1="'+(l[1]+dy).toFixed(1)+'" x2="'+(l[2]+dx).toFixed(1)+'" y2="'+(l[3]+dy).toFixed(1)+'"/>'});
@@ -942,6 +948,41 @@ var RUN1={t:-83,th:32,sh:104,ft:5,th2:118,sh2:150,ft2:68,ua:128,fa:38,ua2:52,fa2
     WALK1={t:-88,th:70,sh:76,ft:-15,th2:112,sh2:118,ft2:45,ua:110,fa:82,ua2:66,fa2:42},
     AMARCH={t:-90,th:0,sh:92,ft:-8,th2:90,sh2:90,ft2:0,ua:125,fa:40,ua2:50,fa2:-40};
 var HOW=[
+ {k:'skierg',re:/skierg/,n:'SkiErg',p:[{t:-88,th:88,sh:92,ua:-50,fa:-60,rects:[[27,-49,3,86]],lns:[[16,-48,27,-48]]},{t:-42,th:66,sh:112,ua:95,fa:80,rects:[[45,-51.6,3,86]],lns:[[21,9,45,-48]]}],s:['Stand tall an arm\'s length from the machine, hands high on the handles.','Pull down by folding at the hips and squeezing your stomach.','Finish with your hands past your thighs and your knees softly bent.','Stand back up tall as your arms float up.'],tip:'Your trunk does the work and your arms finish it. Long, steady pulls beat short, fast ones.'},
+ {k:'sledpush',re:/sled push/,n:'Sled push',p:[{t:-22,ua:4,fa:4,th:48,sh:122,th2:126,sh2:140,ft2:60,rects:[[51,-14,3,40],[45,26,20,5]]}],s:['Hold the posts with straight arms, or bend your arms and lean your shoulders in.','Lean your whole body forward in one line.','Drive the floor away with short, strong steps.','Keep it moving: starting it again is the hardest part.'],tip:'Shoes with good grip matter more than strength here. Start lighter than you think.'},
+ {k:'sledpull',re:/sled pull/,n:'Sled pull',p:[{t:-100,th:58,sh:112,ua:35,fa:-5,rects:[[40,22,15,10]],lns:[[21,-19,40,25]]},{t:-118,th:42,sh:122,ua:140,fa:-15,rects:[[40,17,15,10]],lns:[[-9,-16,40,20]]}],s:['Face the sled with the rope pulled tight and sit your hips back.','Pull the rope in with long, hand-over-hand pulls.','Lean back and use your bodyweight, not only your arms.','Step back as you pull if you have the space, then walk forward and go again.'],tip:'Keep the loose rope away from your feet.'},
+ {k:'bbj',re:/burpee broad jump/,n:'Burpee broad jump',p:[{t:-3,th:177,sh:177,ua:150,fa:30,ft:null},{t:-50,th:15,sh:105,ua:150,fa:150},{t:-60,th:120,sh:110,ua:-40,fa:-40,air:8}],s:['Put your hands down and lower your chest to the floor.','Step or jump your feet back up to your hands.','Swing your arms and jump forward with both feet.','Land softly, put your hands down close to your feet and repeat.'],tip:'Steady wins. Stepping up instead of jumping saves your legs for the next run.'},
+ {k:'rower',re:/rowing machine/,n:'Rowing machine',p:[{t:-62,ua:12,fa:8,th:-48,sh:48,ft:-60,rects:[[-22,4,70,3],[-22,7,3,9],[46,-20,4,36]]},{t:-108,ua:125,fa:-12,th:4,sh:6,ft:-75,rects:[[-10,4,70,3],[-10,7,3,9],[58,-20,4,36]],lns:[[-3.5,-16,58,-8]]}],s:['Start with your shins upright, arms straight and body leaning slightly forward.','Push with your legs first.','Swing your body back a little, then pull the handle to your lower ribs.','Go forward in reverse: arms, body, then legs.'],tip:'Push fast and come forward slowly. Aim for about 24 to 30 strokes a minute.'},
+ {k:'wallball',re:/wall ball/,n:'Wall ball',p:[{t:-62,th:12,sh:108,ua:80,fa:-50,wb:1,rects:[[42,-50,3,74]]},{ua:-48,fa:-50,wb:1,rects:[[32,-52,3,88]]}],s:['Stand an arm\'s length from the wall with the ball at your chest.','Squat until your hips are below your knees, chest up.','Drive up and throw the ball to the target in one movement.','Catch it with soft arms and go straight into the next squat.'],tip:'The power comes from your legs. Break it into small sets before your form goes.'},
+ {k:'sandbaglunge',re:/sandbag/,n:'Sandbag walking lunge',p:[{rects:[[-15,-33,13,8]]},{th:5,sh:95,th2:95,sh2:178,ft2:null,rects:[[-15,-33,13,8]]}],s:['Rest the bag across your upper back and hold it with both hands.','Step forward and lower until your back knee gently touches the floor.','Drive through your front heel to stand.','Step straight into the next lunge with the other leg.'],tip:'Keep your chest tall and take a step length you can repeat all the way.'},
+ {k:'roxzone',re:/roxzone/,n:'Roxzone practice',p:[RUN1],s:['Finish a station and leave at a jog straight away.','Take three slow breaths while you move.','Settle into your running pace over the first 100 metres.','Slow to a jog, not a walk, as you come to the next station.'],tip:'Jogging the changeovers saves minutes without any extra fitness.'},
+ {k:'kmrun',re:/\bk?m run\b/,n:'Short runs between moves',p:[RUN1,RUN2],s:['Start easier than you feel you should.','Keep your steps short and quick while your legs are heavy.','Relax your shoulders and hands.','Hold the same pace for every run.'],tip:'Even pacing wins: your last run should be close to your first.'},
+ {k:'skipping',re:/double-under|single-under/,n:'Skipping: single- and double-unders',p:null,s:['Hold the handles at hip height, elbows close to your sides.','Turn the rope with your wrists, not your arms.','Jump just high enough to clear the rope, landing on the balls of your feet.','For a double-under, jump a little higher and spin the rope past twice.'],tip:'Get 50 smooth singles first. No rope? Do small hops, or two singles for every double.'},
+ {k:'boxover',re:/box jump-over/,n:'Burpee box jump-over',p:[{t:-26,th:154,sh:154,ua:90,fa:90,ft:null,rects:[[42,3.8,18,12]]},{t:-50,th:25,sh:110,ua:140,fa:140,rects:[[30,12.5,20,12]]},{th:70,sh:110,rects:[[-10,33.8,20,12]]}],s:['Do a burpee facing the box.','Jump or step up onto it.','Step down on the other side.','Turn around and repeat.'],tip:'Step up and down when you are tired. A missed jump means a skinned shin.'},
+ {k:'boxjump',re:/box jump/,n:'Box jump',p:[{t:-50,th:25,sh:110,ua:140,fa:140,rects:[[30,12.5,20,12]]},{th:70,sh:110,rects:[[-10,33.8,20,12]]}],s:['Stand a short step back from the box.','Dip, swing your arms and jump.','Land softly with your whole foot on the box and stand up tall.','Step down one foot at a time.'],tip:'Choose a height you can land on quietly. Step down, do not jump down.'},
+ {k:'boxstep',re:/box step-over/,n:'Box step-over',p:[{th:20,sh:100,th2:100,sh2:95,ua:90,fa:90,rects:[[6,24,22,12]]},{th:70,sh:110,rects:[[-11,33.8,22,12]]}],s:['Stand facing the box.','Step up with your whole foot on top.','Step down on the other side.','Turn around and lead with the other leg.'],tip:'You do not need to stand up fully at the top, but keep your chest up.'},
+ {k:'barburpee',re:/bar-facing burpee/,n:'Bar-facing burpee',p:[{t:-3,th:177,sh:177,ua:150,fa:30,ft:null},{t:-50,th:15,sh:105,ua:95,fa:95},{th:50,sh:128,ua:70,fa:15,air:12}],s:['Lie face down looking at the bar, chest on the floor.','Step or jump your feet back in.','Jump over the bar with both feet.','Turn around and go again.'],tip:'Step over the bar if you are tired or it has big plates on it.'},
+ {k:'t2b',re:/toes-to-bar/,n:'Toes-to-bar',mode:'wrist',p:[{t:-90,ua:-90,fa:-90,bar:1},{t:-150,ua:-75,fa:-75,th:-111,sh:-111,ft:-111,bar:1}],s:['Hang from the bar with your shoulders pulled down.','Press down on the bar and tighten your stomach.','Lift your feet until your toes touch the bar.','Lower under control, or swing smoothly into the next one.'],tip:'Start with hanging knee raises. Rest your hands before the skin tears.'},
+ {k:'k2e',re:/knees-to-elbows/,n:'Knees-to-elbows',mode:'wrist',p:[{t:-90,ua:-90,fa:-90,bar:1},{t:-140,ua:-78,fa:-78,th:-92,sh:50,bar:1}],s:['Hang from the bar with straight arms.','Pull your shoulders down and curl your knees up.','Touch your knees to your elbows, or go as high as you can.','Lower without swinging.'],tip:'A good step between knee raises and toes-to-bar.'},
+ {k:'kipping',re:/kipping/,n:'Kipping pull-up',mode:'wrist',p:[{t:-100,th:104,sh:118,ua:-80,fa:-80,bar:1},{t:-76,th:70,sh:72,ua:-97,fa:-97,bar:1},{ua:95,fa:-80,bar:1}],s:['Hang from the bar and push your chest forward into an arch.','Swing back into a hollow shape with your feet in front.','Push down on the bar as you swing and drive your hips up.','Pull your chin over the bar, then push away into the next swing.'],tip:'Get five strict pull-ups first. Kipping loads your shoulders much more.'},
+ {k:'c2b',re:/chest-to-bar/,n:'Chest-to-bar pull-up',mode:'wrist',p:[{t:-90,ua:-90,fa:-90,bar:1},{t:-104,ua:128,fa:-84,bar:1}],s:['Hang with your hands just wider than your shoulders.','Pull your elbows down and back.','Touch the bar with your chest, below your collarbone.','Lower to straight arms.'],tip:'Do normal pull-ups until you can manage sets of ten.'},
+ {k:'ringrow',re:/ring row/,n:'Ring row',p:[{t:-40,th:140,sh:140,ua:-110,fa:-110,ft:null,lns:[[10.7,-42,10.7,-58]]},{t:-50,th:130,sh:130,ua:150,fa:-100,ft:null,lns:[[2.3,-26,8,-58]]}],s:['Hold the rings and lean back with your body in one straight line.','Pull your elbows back past your ribs.','Touch the rings to your chest.','Lower until your arms are straight.'],tip:'Walk your feet forward to make it harder, or back to make it easier.'},
+ {k:'ringdip',re:/ring dip/,n:'Ring dip',p:[{th:95,sh:150,ua:90,fa:90,ft:null,air:8,lns:[[0,1,0,-50]]},{t:-78,th:98,sh:150,ua:158,fa:74,ft:null,air:8,lns:[[-4,-7.7,-4,-50]]}],s:['Support yourself on straight arms with the rings close to your body.','Lean slightly forward and bend your elbows.','Lower until your shoulders are just below your elbows.','Press back up and turn the rings out at the top.'],tip:'The wobble is the hard part. Get steady dips on bars or a bench first.'},
+ {k:'bthruster',re:/barbell thruster/,n:'Barbell thruster',p:[{t:-66,th:12,sh:108,ua:55,fa:-105,bar:1},{ua:-90,fa:-90,bar:1}],s:['Hold the bar on the front of your shoulders, elbows high.','Squat down with your chest up.','Drive up hard and let that push send the bar overhead.','Lock out, then lower the bar straight into the next squat.'],tip:'Breathe at the top. Practise with an empty bar first.'},
+ {k:'cleanjerk',re:/clean and jerk/,n:'Clean and jerk',p:[{t:-20,th:48,sh:112,ua:112,fa:112,bar:1},{ua:55,fa:-100,bar:1},{th:70,sh:120,ua:-90,fa:-90,bar:1}],s:['Set up like a deadlift with the bar over the middle of your feet.','Stand up fast, shrug and catch the bar on your shoulders.','Dip your knees a little and drive the bar up.','Catch it on straight arms with soft knees, then stand tall.'],tip:'Learn the clean and the jerk separately, ideally with a coach, before adding weight.'},
+ {k:'powerclean',re:/power clean/,n:'Power clean',p:[{t:-20,th:48,sh:112,ua:112,fa:112,bar:1},{t:-86,ft:60,ua:95,fa:85,bar:1},{t:-80,th:62,sh:112,ua:50,fa:-100,bar:1}],s:['Set up like a deadlift, back flat, bar close to your shins.','Push the floor away until the bar passes your knees.','Jump tall and shrug, keeping the bar close.','Whip your elbows through and catch the bar on your shoulders.'],tip:'Your legs lift it, not your arms. Start light: speed matters more than weight.'},
+ {k:'powersnatch',re:/power snatch/,n:'Power snatch',p:[{t:-16,th:42,sh:114,ua:108,fa:108,bar:1},{t:-86,ft:60,ua:95,fa:85,bar:1},{t:-82,th:62,sh:112,ua:-92,fa:-92,bar:1}],s:['Take a wide grip with your back flat and hips low.','Stand up fast with the bar close to your body.','Jump tall and pull yourself under the bar.','Catch it overhead on straight arms, knees soft.'],tip:'The most technical lift here. Use a broomstick or empty bar until it feels smooth.'},
+ {k:'ohsquat',re:/overhead squat/,n:'Overhead squat',p:[{ua:-90,fa:-90,bar:1},{t:-70,th:12,sh:108,ua:-93,fa:-93,bar:1}],s:['Hold the bar overhead with a wide grip, arms locked.','Push up on the bar the whole time.','Squat down between your knees with your chest up.','Stand up, keeping the bar over the middle of your feet.'],tip:'Try it with a broomstick first. Stiff ankles or shoulders will show up here.'},
+ {k:'bpushpress',re:/barbell push press/,n:'Barbell push press',p:[{ua:55,fa:-100,bar:1},{th:72,sh:115,ua:55,fa:-100,bar:1},{ua:-90,fa:-90,bar:1}],s:['Rest the bar on your shoulders, elbows slightly in front.','Dip a few centimetres straight down.','Drive up with your legs and press as the bar leaves your shoulders.','Lock out overhead, then bring it back down softly.'],tip:'Keep your chest up in the dip; leaning forward sends the bar away from you.'},
+ {k:'sdhp',re:/deadlift high pull/,n:'Sumo deadlift high pull',p:[{t:-25,th:52,sh:112,ua:106,fa:106,bar:1},{ua:-160,fa:25,bar:1}],s:['Take a wide stance with your hands close together on the bar.','Lift with your legs, chest up.','Stand up fast and shrug.','Pull the bar to your collarbone with your elbows high.'],tip:'If it pinches your shoulders, stop at chest height or do kettlebell swings instead.'},
+ {k:'devilpress',re:/devil press/,n:'Devil press',p:[{t:-3,th:177,sh:177,ua:150,fa:30,ft:null},{t:-22,th:70,sh:106,ua:112,fa:112,kb:1},{ua:-90,fa:-90,kb:1}],s:['Do a burpee with your hands on two dumbbells.','Jump or step your feet up outside the dumbbells.','Swing them back between your legs.','Drive your hips and take them overhead in one movement.'],tip:'Use about half the weight you would press. Keep your back flat on the swing.'},
+ {k:'dbsnatch',re:/dumbbell snatch/,n:'Dumbbell snatch',p:[{t:-22,th:52,sh:112,ua:106,fa:106,kb:1},{ua:-90,fa:-90,kb:1}],s:['Stand over the dumbbell with your back flat.','Stand up fast, keeping it close to your body.','Shrug and punch it overhead in one movement.','Lower it to the floor and swap hands.'],tip:'Swap hands on the floor or at chest height, never overhead.'},
+ {k:'manmaker',re:/man-maker/,n:'Man-maker',p:null,s:['Start in a push-up position with your hands on two dumbbells.','Do one push-up, then row each dumbbell once.','Jump your feet in and lift the dumbbells to your shoulders.','Squat, press them overhead, and put them down to start again.'],tip:'Go light: one rep is five exercises.'},
+ {k:'situp',re:/^sit-?ups?/,n:'Sit-up',p:[{t:-170,th:-60,sh:60,ua:-178,fa:178},{t:-70,th:-25,sh:60,ua:20,fa:20}],s:['Lie on your back with your knees bent or the soles of your feet together.','Reach your arms overhead.','Sit up and touch your toes.','Lower one part of your back at a time.'],tip:'A rolled towel under your lower back makes it more comfortable.'},
+ {k:'airbike',re:/air bike/,n:'Air bike',p:null,s:['Set the seat so your knee is slightly bent at the bottom.','Push and pull the handles as you pedal.','Start at a pace you can hold; it gets hard quickly.','Pedal easily for a minute to finish.'],tip:'It pushes back harder the faster you go, so ease into each effort.'},
+ {k:'ropeclimb',re:/rope climb/,n:'Rope climb',p:null,s:['Reach high and hang with bent arms.','Lift your knees and trap the rope between your feet.','Stand up on the rope and reach again.','Come down hand under hand, with your feet still on the rope.'],tip:'Never slide down: it burns. Learn the foot lock near the ground, with a mat below you.'},
+ {k:'wallwalk',re:/wall walk/,n:'Wall walk',p:[{t:-3,th:177,sh:177,ua:150,fa:30,ft:null,rects:[[-41,-60,4,64]]},{t:35,th:-145,sh:-145,ua:85,fa:85,ft:null,rects:[[-35,-32,4,74]]},{t:84,th:-98,sh:-98,ua:88,fa:88,ft:null,rects:[[-12,-36,4,89]]}],s:['Lie face down with your feet against the wall.','Press up and walk your feet up the wall.','Walk your hands in as close as you can control.','Walk back out slowly until your chest is on the floor.'],tip:'Only go as high as you can hold with a tight stomach. Halfway is fine.'},
+ {k:'hrpu',re:/hand-release/,n:'Hand-release push-up',p:[{t:-26,th:154,sh:154,ua:90,fa:90,ft:null},{t:-7,th:173,sh:173,ua:-174,fa:-168,ft:null}],s:['Start at the top of a push-up.','Lower until your chest is on the floor.','Lift both hands off the floor for a moment.','Put them back and press up in one straight line.'],tip:'Do them from your knees if your hips sag.'},
  {k:'longrun',re:/long (easy )?run/,n:'Long run',p:[RUN1],s:['Start slower than you think you need to and stay at a pace where you can talk in full sentences.','Add distance a little at a time from week to week.','Take water if you will be out for over an hour, or sooner when it is hot.','Finish feeling as though you could have gone a bit further.'],tip:'If you cannot hold a conversation, slow down or walk for a minute.'},
  {k:'warmjog',re:/warm-up jog|cool-down jog/,n:'Warm-up and cool-down jog',p:[RUN1],s:['Warming up: begin at a shuffle and let the pace come up by itself.','Add a few leg swings or drills before anything fast.','Cooling down: slow to an easy jog, then a walk.','Stop once your breathing has settled.'],tip:'Do not skip the warm-up before hills, intervals or a tempo run.'},
  {k:'recoveryjog',re:/recovery jog/,n:'Recovery jog',p:[RUN1],s:['Go the day after a hard run or a long walk.','Keep it short and noticeably slower than your easy pace.','Stay on flat, soft ground if you can.','Walk whenever you like.'],tip:'If you are sore or worn out after a shift, a walk or a day off does the same job.'},
@@ -1209,13 +1250,13 @@ function xAll(){
 function xToday(date){
   var a=xList(date); if(!a.length) return '';
   return '<div class="panel"><h2>Extra sessions logged</h2>'+a.map(function(e){
-    return '<div class="lift"><span>'+esc(e.c)+' · '+esc(e.n)+(e.m?' · '+e.m+' min':'')+'</span><button class="linkbtn" data-act="xrm" data-k="'+esc(e.k)+'" data-d="'+date+'">Remove</button></div>'}).join('')+'</div>';
+    return '<div class="lift"><span>'+esc(e.c)+' · '+esc(e.n)+(e.m?' · '+e.m+' min':'')+(e.r?' · <b>'+esc(e.r)+'</b>':'')+'</span><button class="linkbtn" data-act="xrm" data-k="'+esc(e.k)+'" data-d="'+date+'">Remove</button></div>'}).join('')+'</div>';
 }
 function xProgress(x){
   var h='<div class="panel"><h2>Extra sessions</h2>';
   if(!x.n) return h+'<p class="empty">Tap "Mark done today" on a yoga flow, quick session or 14-day plan day and it shows up here.</p></div>';
   h+='<div class="lift"><span>Total</span><b>'+x.n+'</b></div>'+Object.keys(x.by).sort().map(function(c){return '<div class="lift"><span>'+esc(c)+'</span><b>'+x.by[c]+'</b></div>'}).join('');
-  h+='<h3 style="margin:10px 0 2px;font-size:14px;color:var(--muted)">Most recent</h3>'+x.list.slice(0,8).map(function(o){return '<div class="lift"><span>'+esc(dShort(o.d))+' · '+esc(o.e.n)+'</span><b>'+esc(o.e.c)+'</b></div>'}).join('');
+  h+='<h3 style="margin:10px 0 2px;font-size:14px;color:var(--muted)">Most recent</h3>'+x.list.slice(0,8).map(function(o){return '<div class="lift"><span>'+esc(dShort(o.d))+' · '+esc(o.e.n)+(o.e.r?' · '+esc(o.e.r):'')+'</span><b>'+esc(o.e.c)+'</b></div>'}).join('');
   return h+'</div>';
 }
 
@@ -1332,12 +1373,12 @@ function unlockSpeech(){ // iPhones only allow speech after a tap, so say nothin
 function restAlert(){ playSound(); try{ if(navigator.vibrate) navigator.vibrate([300,150,300]) }catch(e){} }
 var wl=null;
 function wakeOn(){try{ if(navigator.wakeLock&&!wl) navigator.wakeLock.request('screen').then(function(x){wl=x; x.addEventListener('release',function(){wl=null})},function(){}) }catch(e){}}
-function wakeOff(){try{ if(wl) wl.release() }catch(e){} wl=null}
-document.addEventListener('visibilitychange',function(){ if(!document.hidden){ if(tmGet().start) wakeOn(); restTick(true) } });
+function wakeOff(){ if(tmGet().start||stRunning()) return; try{ if(wl) wl.release() }catch(e){} wl=null}
+document.addEventListener('visibilitychange',function(){ if(!document.hidden){ if(tmGet().start||stRunning()) wakeOn(); restTick(true); stTick() } });
 setInterval(function(){
   var ms=tmElapsed(), c=document.getElementById('tm-clock'); if(c) c.textContent=clock(ms);
   var pl=document.getElementById('tm-pill'); if(pl) pl.textContent='⏱ '+clock(ms);
-  restTick();
+  restTick(); stTick();
 },250);
 function voicePicker(){
   var vs=voiceList(), cur=chosenVoice(), missing=cfg.voice&&!cur&&vs.length;
@@ -1363,7 +1404,7 @@ function timersSetup(){
 
 /* ---------- workouts: exercise library, ready-made workouts, build your own ---------- */
 // Each exercise: [id, name, default sets x reps, coaching cue, 1 = no weight to log]
-var LIB_CATS=[['kb','Kettlebell'],['cal','Calisthenics'],['gym','Gym lifting'],['mob','Mobility & stretching'],['run','Running & walking'],['cyc','Cycling'],['swim','Swimming'],['hike','Hiking']];
+var LIB_CATS=[['kb','Kettlebell'],['cal','Calisthenics'],['gym','Gym lifting'],['cf','CrossFit style'],['hyrox','Hyrox'],['mob','Mobility & stretching'],['run','Running & walking'],['cyc','Cycling'],['swim','Swimming'],['hike','Hiking']];
 var LIB={
  kb:[
   ['kb-swing','Two-hand kettlebell swing','4 × 15','Hinge, not squat. Snap the hips; the bell floats to chest height.'],
@@ -1518,6 +1559,46 @@ var LIB={
   ['gym-overhead-ext','Overhead triceps extension','3 × 12','Elbows pointing forward, lower behind your head.'],
   ['gym-ab-wheel','Ab wheel rollout','3 × 8','Kneel, brace, roll out only as far as your back stays flat.'],
   ['gym-pallof','Pallof press','3 × 10 each side','Side-on to the cable, press out and resist the twist.']],
+ cf:[
+  ['cf-thruster','Barbell thruster','5 × 5','Front squat straight into an overhead press.'],
+  ['cf-powerclean','Power clean','5 × 3','Bar close, jump tall, fast elbows.'],
+  ['cf-cleanjerk','Clean and jerk','5 × 2','Clean to the shoulders, dip, drive and catch overhead.'],
+  ['cf-powersnatch','Power snatch','5 × 2','Floor to overhead in one movement. Learn it light.'],
+  ['cf-ohsquat','Overhead squat','4 × 5','Wide grip, arms locked, push up on the bar.'],
+  ['cf-pushpress','Barbell push press','4 × 5','Short dip, big drive from the legs.'],
+  ['cf-sdhp','Sumo deadlift high pull','3 × 10','Legs first, then elbows high.'],
+  ['cf-dbsnatch','Dumbbell snatch','4 × 10, swapping hands','Floor to overhead in one movement.'],
+  ['cf-devilpress','Devil press','3 × 8','A burpee on dumbbells, then swing them overhead.'],
+  ['cf-manmaker','Man-maker','3 × 5','Push-up, two rows, squat and press.'],
+  ['cf-boxjump','Box jump','4 × 8','Land softly, stand tall, step down.',1],
+  ['cf-boxstep','Box step-over','3 × 20','Whole foot on the box. Easier on the knees than jumping.',1],
+  ['cf-boxover','Burpee box jump-over','3 × 8','A burpee, then over the box.',1],
+  ['cf-barburpee','Bar-facing burpee','3 × 10','Chest to the floor, then two feet over the bar.',1],
+  ['cf-du','Double-unders','5 × 20','The rope passes twice for each jump. Wrists do the work.',1],
+  ['cf-su','Single-unders','3 × 60','Small, quick jumps with quiet feet.',1],
+  ['cf-situp','Sit-ups','3 × 20','Hands overhead, then touch your toes.',1],
+  ['cf-t2b','Toes-to-bar','4 × 8','Press down on the bar and lift your toes to it.',1],
+  ['cf-k2e','Knees-to-elbows','3 × 10','Curl your knees up as high as you can.',1],
+  ['cf-kipping','Kipping pull-up','4 × 8','Swing from arch to hollow. Get five strict ones first.',1],
+  ['cf-c2b','Chest-to-bar pull-up','4 × 5','Pull until your chest touches the bar.',1],
+  ['cf-ringrow','Ring row','3 × 10','Body in a straight line. The easier swap for pull-ups.',1],
+  ['cf-ringdip','Ring dip','3 × 6','Rings close, turn them out at the top.',1],
+  ['cf-hrpu','Hand-release push-up','3 × 10','Chest down, hands off the floor, press up.',1],
+  ['cf-wallwalk','Wall walk','3 × 3','Feet up the wall, hands walk in, slowly back out.',1],
+  ['cf-rope','Rope climb','3 × 1','Trap the rope with your feet and stand up.',1],
+  ['cf-bike','Air bike','5 × 1 min','Push, pull and pedal. Ease into it.',1],
+  ['cf-run400','400 m run','1 × 400 m','Quick but controlled, so you can start the next move straight away.',1]],
+ hyrox:[
+  ['hx-run','1 km run','1 km','Same pace every time. Start easier than you feel.',1],
+  ['hx-ski','SkiErg','1000 m','Fold at the hips and pull long.',1],
+  ['hx-push','Sled push','50 m (4 × 12.5 m)','Straight line from hands to heels, short strong steps.'],
+  ['hx-pull','Sled pull','50 m (4 × 12.5 m)','Sit back, long hand-over-hand pulls.'],
+  ['hx-bbj','Burpee broad jumps','80 m','Chest to the floor, then jump forward. Find a rhythm.',1],
+  ['hx-row','Rowing machine','1000 m','Legs, body, arms. Steady strokes.',1],
+  ['hx-farmer','Farmers carry','200 m','Stand tall, quick steps. Open race: 2 × 16 kg women, 2 × 24 kg men.'],
+  ['hx-lunge','Sandbag walking lunges','100 m','Back knee touches the floor each time. Open race: 10 kg women, 20 kg men.'],
+  ['hx-wallball','Wall balls','100','Below parallel, then throw to the target. Open race: 4 kg women, 6 kg men.'],
+  ['hx-rox','Roxzone practice','4 × 200 m','Jog straight out of a hard set and settle into your pace.',1]],
  mob:[
   ['mob-catcow','Cat-cow','10 slow','Move with your breath.',1],
   ['mob-wgs',"World's greatest stretch",'5 each side','Lunge, elbow to the instep, then rotate and reach up.',1],
@@ -1661,21 +1742,21 @@ var LIB={
   ['hike-b2b','Back-to-back hike days','2 days, 2–4 hours each','The best rehearsal for a multi-day trek: walk on tired legs.',1]]
 };
 var LIBMAP={}; LIB_CATS.forEach(function(c){ LIB[c[0]].forEach(function(x){ LIBMAP[x[0]]={id:'L:'+x[0],n:x[1],sr:x[2],cue:x[3],nw:!!x[4],cat:c[0]} }) });
-function libEx(id,sr){ var x=LIBMAP[id]; return x?{id:x.id,n:x.n,sr:sr||x.sr,cue:x.cue,nw:x.nw}:null }
+function libEx(id,sr,o){ var x=LIBMAP[id]; if(!x) return null; var e={id:x.id,n:x.n,sr:sr||x.sr,cue:x.cue,nw:x.nw}; if(o) e.o=1; return e }
 
-// Ready-made workouts: x = [library id, sets x reps]
+// Ready-made workouts: x = [library id, sets x reps, 1 = warm-up or finisher outside the timer], f = workout style (see STYLES)
 var READY=[
  {id:'kb-basics',cat:'kb',n:'Kettlebell basics',d:'20 min',e:'One kettlebell',i:'3 rounds, rest 60 s between rounds. Learn the hinge before you swing hard.',x:[['kb-deadlift','10'],['kb-swing','15'],['kb-goblet','10'],['kb-row','8 each arm'],['kb-halo','5 each way']]},
  {id:'kb-full',cat:'kb',n:'Kettlebell full body',d:'30 min',e:'One kettlebell',i:'4 rounds, rest 75 s between rounds.',x:[['kb-clean-press','6 each arm'],['kb-goblet','10'],['kb-rdl','10'],['kb-row','10 each arm'],['kb-suitcase','30 m each side']]},
- {id:'kb-emom',cat:'kb',n:'Swing EMOM',d:'15 min',e:'One kettlebell',i:'Every minute on the minute for 12 minutes: do the reps, then rest for the rest of that minute. Odd minutes swings, even minutes squats. Finish with a plank.',x:[['kb-swing','15 (odd minutes)'],['kb-goblet','10 (even minutes)'],['cal-plank','45 s to finish']]},
+ {id:'kb-emom',cat:'kb',n:'Swing EMOM',f:{t:'emom',r:12,a:1},d:'15 min',e:'One kettlebell',i:'Every minute on the minute for 12 minutes: do the reps, then rest for the rest of that minute. Odd minutes swings, even minutes squats. Finish with a plank.',x:[['kb-swing','15 (odd minutes)'],['kb-goblet','10 (even minutes)'],['cal-plank','45 s to finish',1]]},
  {id:'kb-getup',cat:'kb',n:'Get-up and carry strength',d:'25 min',e:'One kettlebell and some space',i:'Slow and controlled. Rest as long as you need between sets.',x:[['kb-getup','3 each side'],['kb-press','3 × 5 each arm'],['kb-rack-squat','3 × 8 each side'],['kb-suitcase','3 × 30 m each side']]},
  {id:'kb-ss',cat:'kb',n:'Daily swings and get-ups',d:'25 min',e:'One kettlebell',i:'In the style of Pavel Tsatsouline\'s Simple & Sinister: the same session most days, getting a little smoother each time. 10 sets of 10 swings, resting as needed, then 10 get-ups, about one a minute.',x:[['kb-halo','5 each way warm-up'],['kb-goblet','5 warm-up'],['kb-swing1','10 × 10, alternating arms each set'],['kb-getup','5 each side, one a minute']]},
- {id:'kb-abc',cat:'kb',n:'Armour building complex',d:'20 min',e:'Two kettlebells',i:'From coach Dan John: 2 double cleans, 1 double press and 3 double front squats make one round. Do as many rounds as you can in 20 minutes, resting whenever you need.',x:[['kb-double-clean','2'],['kb-double-press','1'],['kb-double-fsquat','3']]},
- {id:'kb-tabata',cat:'kb',n:'Swing Tabata',d:'15 min',e:'One kettlebell',i:'20 seconds of swings, 10 seconds rest, 8 times (4 minutes). Rest 2 minutes, then a second block of goblet squats the same way.',x:[['kb-halo','5 each way warm-up'],['kb-swing','8 × 20 s on, 10 s off'],['kb-goblet','8 × 20 s on, 10 s off']]},
- {id:'kb-ladder',cat:'kb',n:'Clean and press ladder',d:'25 min',e:'One kettlebell',i:'One ladder is 1, 2 then 3 clean and presses on each arm, resting briefly between rungs. Do 3 to 5 ladders, then finish with swings.',x:[['kb-clean-press','3–5 ladders of 1, 2, 3 each arm'],['kb-swing','5 × 15'],['kb-around','10 each way to finish']]},
+ {id:'kb-abc',cat:'kb',n:'Armour building complex',f:{t:'amrap',m:20},d:'20 min',e:'Two kettlebells',i:'From coach Dan John: 2 double cleans, 1 double press and 3 double front squats make one round. Do as many rounds as you can in 20 minutes, resting whenever you need.',x:[['kb-double-clean','2'],['kb-double-press','1'],['kb-double-fsquat','3']]},
+ {id:'kb-tabata',cat:'kb',n:'Swing Tabata',f:{t:'tabata',g:120},d:'15 min',e:'One kettlebell',i:'20 seconds of swings, 10 seconds rest, 8 times (4 minutes). Rest 2 minutes, then a second block of goblet squats the same way.',x:[['kb-halo','5 each way warm-up',1],['kb-swing','8 × 20 s on, 10 s off'],['kb-goblet','8 × 20 s on, 10 s off']]},
+ {id:'kb-ladder',cat:'kb',n:'Clean and press ladder',f:{t:'ladder'},d:'25 min',e:'One kettlebell',i:'One ladder is 1, 2 then 3 clean and presses on each arm, resting briefly between rungs. Do 3 to 5 ladders, then finish with swings.',x:[['kb-clean-press','3–5 ladders of 1, 2, 3 each arm'],['kb-swing','5 × 15',1],['kb-around','10 each way to finish',1]]},
  {id:'kb-500',cat:'kb',n:'500 swings',d:'40 min',e:'One kettlebell',i:'Inspired by the popular 10,000-swing challenge: 500 swings in sets of 10 to 20, with goblet squats between sets. Stop if your back rounds.',x:[['kb-swing','500 in sets of 10–20'],['kb-goblet','5 between each set of swings'],['mob-hamstring','45 s each side']]},
- {id:'kb-snatch-emom',cat:'kb',n:'Snatch EMOM',d:'15 min',e:'One kettlebell',i:'Every minute for 10 minutes: 7 snatches, switching arms each minute. Rest for what is left of the minute.',x:[['kb-swing1','2 × 10 each arm warm-up'],['kb-snatch','7 every minute for 10 min, switching arms'],['kb-overhead-carry','2 × 20 m each side']]},
- {id:'kb-flow',cat:'kb',n:'Kettlebell flow',d:'15 min',e:'One light to medium kettlebell',i:'One move into the next without putting the bell down, the "strength flow" style that is popular right now. 45 seconds each, 3 rounds, 1 minute rest between rounds.',x:[['kb-halo','45 s'],['kb-figure8','45 s'],['kb-around','45 s'],['kb-clean','45 s, switching arms'],['kb-press','45 s, switching arms'],['kb-goblet','45 s'],['kb-windmill','45 s, switching sides']]},
+ {id:'kb-snatch-emom',cat:'kb',n:'Snatch EMOM',f:{t:'emom',r:10},d:'15 min',e:'One kettlebell',i:'Every minute for 10 minutes: 7 snatches, switching arms each minute. Rest for what is left of the minute.',x:[['kb-swing1','2 × 10 each arm warm-up',1],['kb-snatch','7 every minute for 10 min, switching arms'],['kb-overhead-carry','2 × 20 m each side',1]]},
+ {id:'kb-flow',cat:'kb',n:'Kettlebell flow',f:{t:'interval',w:45,s:0,r:3,g:60},d:'15 min',e:'One light to medium kettlebell',i:'One move into the next without putting the bell down, the "strength flow" style that is popular right now. 45 seconds each, 3 rounds, 1 minute rest between rounds.',x:[['kb-halo','45 s'],['kb-figure8','45 s'],['kb-around','45 s'],['kb-clean','45 s, switching arms'],['kb-press','45 s, switching arms'],['kb-goblet','45 s'],['kb-windmill','45 s, switching sides']]},
  {id:'kb-legs',cat:'kb',n:'Kettlebell legs',d:'35 min',e:'One or two kettlebells, a bench',i:'Strong legs for hills and trek days. Rest 60–90 s between sets.',x:[['kb-goblet','4 × 10'],['kb-sl-rdl','3 × 8 each leg'],['kb-bulgarian','3 × 8 each leg'],['kb-cossack','3 × 6 each side'],['kb-stepup','3 × 10 each leg'],['kb-swing','3 × 15']]},
  {id:'kb-upper',cat:'kb',n:'Kettlebell upper body',d:'30 min',e:'One or two kettlebells',i:'Pressing and pulling with a bell. Rest 60 s between sets.',x:[['kb-press','4 × 6 each arm'],['kb-renegade','3 × 6 each arm'],['kb-floor-press','3 × 8 each arm'],['kb-row','3 × 10 each arm'],['kb-pullover','3 × 10'],['kb-curl','2 × 12']]},
  {id:'kb-core',cat:'kb',n:'Kettlebell core',d:'20 min',e:'One kettlebell',i:'Strong, steady trunk for carrying a pack. Slow and controlled.',x:[['kb-getup','2 each side'],['kb-windmill','3 × 5 each side'],['kb-twist','3 × 10 each side'],['kb-side-bend','2 × 10 each side'],['kb-suitcase','3 × 30 m each side'],['kb-overhead-carry','2 × 20 m each side']]},
@@ -1683,13 +1764,13 @@ var READY=[
  {id:'cal-pushpull',cat:'cal',n:'Push and pull',d:'30 min',e:'Pull-up bar or a sturdy table',i:'Rest 90 s between sets.',x:[['cal-pushup','4 × 8–12'],['cal-pullup','4 × 5–8'],['cal-pike','3 × 8'],['cal-inverted-row','3 × 10'],['cal-dips','3 × 8–10'],['cal-hollow','3 × 20 s']]},
  {id:'cal-legs',cat:'cal',n:'Legs and core',d:'25 min',e:'A chair or bench',i:'Rest 60 s between sets. Good on a work swing.',x:[['cal-squat','3 × 20'],['cal-bulgarian','3 × 10 each leg'],['cal-sl-bridge','3 × 10 each leg'],['cal-wall-sit','2 × 45 s'],['cal-calf','3 × 15 each leg'],['cal-side-plank','2 × 30 s each side']]},
  {id:'cal-core',cat:'cal',n:'Core blast',d:'15 min',e:'No equipment',i:'2 to 3 rounds, 30 s rest between moves.',x:[['cal-plank','45 s'],['cal-side-plank','30 s each side'],['cal-dead-bug','10 each side'],['cal-bird-dog','10 each side'],['cal-mtn','30 s'],['cal-hollow','20 s']]},
- {id:'cal-murph',cat:'cal',n:'Half Murph',d:'45 min',e:'Pull-up bar, running shoes',i:'A scaled version of the famous Murph challenge: run 800 m, then 10 rounds of 5 pull-ups, 10 push-ups and 15 squats, then run 800 m. Work up to the full version (1 mile, 100 pull-ups, 200 push-ups, 300 squats, 1 mile) over months.',x:[['run-easy','800 m run to start'],['cal-pullup','10 rounds of 5'],['cal-pushup','10 rounds of 10'],['cal-squat','10 rounds of 15'],['run-recovery','800 m run to finish']]},
+ {id:'cal-murph',cat:'cal',n:'Half Murph',f:{t:'fortime'},d:'45 min',e:'Pull-up bar, running shoes',i:'A scaled version of the famous Murph challenge: run 800 m, then 10 rounds of 5 pull-ups, 10 push-ups and 15 squats, then run 800 m. Work up to the full version (1 mile, 100 pull-ups, 200 push-ups, 300 squats, 1 mile) over months.',x:[['run-easy','800 m run to start'],['cal-pullup','10 rounds of 5'],['cal-pushup','10 rounds of 10'],['cal-squat','10 rounds of 15'],['run-recovery','800 m run to finish']]},
  {id:'cal-deck',cat:'cal',n:'Deck of cards',d:'30 min',e:'A deck of cards',i:'Shuffle and flip one card at a time. Do the exercise for that suit: the number is the reps (picture cards 10, aces 11). See how much of the deck you get through.',x:[['cal-pushup','Hearts: card value'],['cal-squat','Diamonds: card value'],['cal-burpee','Clubs: half the card value'],['cal-vup','Spades: card value']]},
- {id:'cal-ladder',cat:'cal',n:'Push-up ladder',d:'20 min',e:'A pull-up bar or sturdy table',i:'1 push-up, a few breaths, 2 push-ups, and so on up to 10: 55 push-ups in all. Then rows and a hang to balance it out.',x:[['cal-pushup','1, 2, 3 … up to 10'],['cal-inverted-row','3 × 10'],['cal-dead-hang','2 × 30 s']]},
+ {id:'cal-ladder',cat:'cal',n:'Push-up ladder',f:{t:'ladder'},d:'20 min',e:'A pull-up bar or sturdy table',i:'1 push-up, a few breaths, 2 push-ups, and so on up to 10: 55 push-ups in all. Then rows and a hang to balance it out.',x:[['cal-pushup','1, 2, 3 … up to 10'],['cal-inverted-row','3 × 10',1],['cal-dead-hang','2 × 30 s',1]]},
  {id:'cal-skills',cat:'cal',n:'Skills practice',d:'30 min',e:'A wall, a pull-up bar',i:'The steps towards handstands, L-sits and muscle-ups. Rest 1–2 minutes between sets and stop before your form slips.',x:[['cal-handstand','3 × 20–30 s'],['cal-crow','3 × 10–20 s'],['cal-lsit','3 × 10–15 s'],['cal-scap-pull','3 × 8'],['cal-neg-pullup','3 × 3 (5 s down)'],['cal-dead-hang','2 × 30 s']]},
  {id:'cal-upper',cat:'cal',n:'Bodyweight upper body',d:'35 min',e:'Pull-up bar, a chair',i:'The upper day of an upper/lower split. Use the hardest version you can do for the reps. Rest 90 s.',x:[['cal-pullup','4 × 5–8'],['cal-pushup','4 × 8–15'],['cal-inverted-row','3 × 10'],['cal-pike','3 × 8'],['cal-dips','3 × 8–10'],['cal-hollow','3 × 20 s']]},
  {id:'cal-lower',cat:'cal',n:'Bodyweight lower body',d:'35 min',e:'A bench, something to hook your feet under',i:'The lower day of an upper/lower split. Rest 60–90 s.',x:[['cal-bulgarian','4 × 8 each leg'],['cal-shrimp','3 × 5 each leg'],['cal-nordic','3 × 4–6'],['cal-sl-bridge','3 × 10 each leg'],['cal-cossack','3 × 6 each side'],['cal-calf','3 × 15 each leg']]},
- {id:'cal-hiit',cat:'cal',n:'Bodyweight HIIT',d:'20 min',e:'No equipment',i:'40 s work, 20 s rest, through the list. 3 rounds, 1 minute rest between rounds.',x:[['cal-jumping-jack','40 s'],['cal-burpee','40 s'],['cal-mtn','40 s'],['cal-jump-squat','40 s'],['cal-bear-crawl','40 s'],['cal-plank','40 s']]},
+ {id:'cal-hiit',cat:'cal',n:'Bodyweight HIIT',f:{t:'interval',w:40,s:20,r:3,g:60},d:'20 min',e:'No equipment',i:'40 s work, 20 s rest, through the list. 3 rounds, 1 minute rest between rounds.',x:[['cal-jumping-jack','40 s'],['cal-burpee','40 s'],['cal-mtn','40 s'],['cal-jump-squat','40 s'],['cal-bear-crawl','40 s'],['cal-plank','40 s']]},
  {id:'gym-push',cat:'gym',n:'Push day',d:'50 min',e:'Barbell, dumbbells, cable',i:'Leave 2–3 reps in reserve. Rest 2 min on the big lifts.',x:[['gym-bench','4 × 6–8'],['gym-ohp','3 × 8'],['gym-incline-db','3 × 10'],['gym-lateral','3 × 12–15'],['gym-pushdown','3 × 12']]},
  {id:'gym-pull',cat:'gym',n:'Pull day',d:'50 min',e:'Barbell, cable, pulldown',i:'Leave 2–3 reps in reserve.',x:[['gym-deadlift','3 × 5'],['gym-pulldown','3 × 8–10'],['gym-row','3 × 8'],['gym-cable-row','3 × 10'],['gym-facepull','3 × 15'],['gym-curl','3 × 10']]},
  {id:'gym-legs',cat:'gym',n:'Leg day',d:'55 min',e:'Squat rack, leg machines',i:'Rest 2–3 min on squats, 90 s on the rest.',x:[['gym-squat','4 × 6–8'],['gym-rdl','3 × 8'],['gym-legpress','3 × 10–12'],['gym-legcurl','3 × 12'],['gym-hipthrust','3 × 10'],['gym-calf','4 × 12–15']]},
@@ -1701,6 +1782,31 @@ var READY=[
  {id:'gym-arms',cat:'gym',n:'Arms',d:'40 min',e:'Barbell, dumbbells, cable',i:'Biceps and triceps. Pair the exercises in twos and rest 60 s after each pair.',x:[['gym-close-grip','3 × 8'],['gym-curl','3 × 10'],['gym-overhead-ext','3 × 12'],['gym-preacher','3 × 10'],['gym-pushdown','3 × 12'],['gym-hammer','3 × 12']]},
  {id:'gym-glutes',cat:'gym',n:'Glutes and hamstrings',d:'45 min',e:'Barbell, bench, cable',i:'Strong hips and hamstrings for hills and a heavy pack.',x:[['gym-hipthrust','4 × 8–10'],['gym-rdl','3 × 8'],['gym-db-bulgarian','3 × 8 each leg'],['gym-good-morning','3 × 8'],['gym-kickback','2 × 12 each leg'],['gym-legcurl','2 × 12']]},
  {id:'gym-core',cat:'gym',n:'Gym core',d:'20 min',e:'Ab wheel, cable, dumbbells',i:'A strong trunk for lifting and carrying. Rest 45 s between sets.',x:[['gym-ab-wheel','3 × 8'],['gym-pallof','3 × 10 each side'],['gym-crunch','3 × 15'],['cal-knee-raise','3 × 10'],['gym-farmer','3 × 30 m']]},
+ {id:'cf-first',cat:'cf',n:'First AMRAP',f:{t:'amrap',m:10},d:'20 min',e:'Rings, a bar or a sturdy table',i:'A gentle start: the well-known Cindy workout made easier and cut to 10 minutes. Keep moving at a pace where you can still talk.',x:[['mob-wgs','3 each side to warm up',1],['cf-ringrow','5'],['cal-knee-pushup','10'],['cal-squat','15']]},
+ {id:'cf-cindy',cat:'cf',n:'Cindy',f:{t:'amrap',m:20},d:'25 min',e:'Pull-up bar',i:'A CrossFit benchmark. As many rounds as you can in 20 minutes. Swap pull-ups for ring rows if you need to.',x:[['cal-pullup','5'],['cal-pushup','10'],['cal-squat','15']]},
+ {id:'cf-chelsea',cat:'cf',n:'Chelsea',f:{t:'emom',r:30,a:0},d:'35 min',e:'Pull-up bar',i:'A CrossFit benchmark: one round of Cindy at the start of every minute for 30 minutes. New to it? Do 10 minutes with half the reps.',x:[['cal-pullup','5'],['cal-pushup','10'],['cal-squat','15']]},
+ {id:'cf-annie',cat:'cf',n:'Annie',f:{t:'ladder'},d:'15 min',e:'Skipping rope, a mat',i:'A CrossFit benchmark: 50 of each, then 40, 30, 20 and 10. Cannot do double-unders yet? Do the same number of singles.',x:[['cf-du','50-40-30-20-10'],['cf-situp','50-40-30-20-10']]},
+ {id:'cf-helen',cat:'cf',n:'Helen',f:{t:'rft',r:3},d:'20 min',e:'Kettlebell, pull-up bar, somewhere to run',i:'A CrossFit benchmark: 3 rounds for time. As written it uses 24 kg for men and 16 kg for women; go lighter if your swing slips.',x:[['cf-run400','400 m'],['kb-american-swing','21'],['cal-pullup','12']]},
+ {id:'cf-fran',cat:'cf',n:'Fran',f:{t:'ladder',m:10},d:'20 min',e:'Barbell, pull-up bar',i:'A CrossFit benchmark: 21 of each, then 15, then 9. As written it uses 43 kg for men and 30 kg for women. Most people should start with much less.',x:[['cf-thruster','2 × 10 with an empty bar to warm up',1],['cf-thruster','21-15-9'],['cal-pullup','21-15-9']]},
+ {id:'cf-grace',cat:'cf',n:'Grace',f:{t:'fortime',m:10},d:'20 min',e:'Barbell',i:'A CrossFit benchmark: 30 clean and jerks for time. As written it uses 61 kg for men and 43 kg for women. Only for time once your technique is solid.',x:[['cf-cleanjerk','3 × 5 light to warm up',1],['cf-cleanjerk','30']]},
+ {id:'cf-karen',cat:'cf',n:'Karen',f:{t:'fortime',m:15},d:'20 min',e:'Wall ball, a wall',i:'A CrossFit benchmark, and good Hyrox practice: 150 wall balls for time. As written it uses 9 kg for men and 6 kg for women. Start with 75.',x:[['hx-wallball','150']]},
+ {id:'cf-jackie',cat:'cf',n:'Jackie',f:{t:'chipper',m:20},d:'25 min',e:'Rower, barbell, pull-up bar',i:'A CrossFit benchmark. Finish each one before you start the next. The thrusters use an empty 20 kg bar, or 15 kg.',x:[['hx-row','1000 m'],['cf-thruster','50'],['cal-pullup','30']]},
+ {id:'cf-angie',cat:'cf',n:'Angie',f:{t:'chipper',m:35},d:'40 min',e:'Pull-up bar',i:'A CrossFit benchmark: all 100 of one move before the next. Start with 40 of each. Big jumps in pull-up numbers can leave you very sore, so build up.',x:[['cal-pullup','100'],['cal-pushup','100'],['cf-situp','100'],['cal-squat','100']]},
+ {id:'cf-murph',cat:'cf',n:'Murph',f:{t:'fortime'},d:'60 min',e:'Pull-up bar, somewhere to run',i:'A Hero WOD: a 1 mile run (1.6 km), the reps split up however you like, then another mile. Do Half Murph in Calisthenics first, and work up to this over months.',x:[['run-easy','1.6 km'],['cal-pullup','100'],['cal-pushup','200'],['cal-squat','300'],['run-recovery','1.6 km']]},
+ {id:'cf-clean-e2',cat:'cf',n:'Power clean E2MOM',f:{t:'e2mom',r:8,a:0},d:'25 min',e:'Barbell',i:'Strength with a clock: 3 good reps every 2 minutes, 8 times. Add a little weight only while every rep looks the same.',x:[['cf-powerclean','3 × 5 light to warm up',1],['cf-powerclean','3']]},
+ {id:'cf-deathburpee',cat:'cf',n:'Death by burpees',f:{t:'deathby',r:20},d:'15 min',e:'No equipment',i:'1 burpee in the first minute, 2 in the second, and so on until you cannot finish in time. Easy at first; most people stop between minutes 10 and 15.',x:[['cal-burpee','1 more each minute']]},
+ {id:'cf-tabata',cat:'cf',n:'Bodyweight Tabata',f:{t:'tabata',g:60},d:'20 min',e:'No equipment',i:'20 seconds on, 10 seconds off, 8 times for each exercise, with a minute between exercises.',x:[['cal-squat','20 s'],['cal-pushup','20 s'],['cf-situp','20 s'],['cal-mtn','20 s']]},
+ {id:'cf-triplet',cat:'cf',n:'Dumbbell triplet',f:{t:'rft',r:4,m:20},d:'25 min',e:'One or two dumbbells, a box or step',i:'Three moves, four rounds. Pick a weight you could snatch 15 times in a row.',x:[['cf-dbsnatch','12, swapping hands'],['cf-boxstep','16'],['cf-hrpu','10']]},
+ {id:'hx-start',cat:'hyrox',n:'First Hyrox session',f:{t:'rft',r:3},d:'35 min',e:'Wall ball, two kettlebells, somewhere to run',i:'A first taste of running on tired legs. Keep the runs easy and rest if you need to.',x:[['run-warmjog','5 min',1],['hx-run','500 m easy'],['hx-wallball','12'],['hx-farmer','60 m'],['hx-lunge','20 m, no bag']]},
+ {id:'hx-compromised',cat:'hyrox',n:'Compromised running',f:{t:'rft',r:4},d:'45 min',e:'Sandbag, wall ball, somewhere to run',i:'Go straight from the station into the run. Try to keep all four runs within a few seconds of each other.',x:[['run-warmjog','8 min',1],['hx-lunge','30 m'],['hx-wallball','20'],['hx-run','800 m']]},
+ {id:'hx-emom',cat:'hyrox',n:'Station EMOM',f:{t:'emom',r:24,a:1},d:'35 min',e:'SkiErg, rower, wall ball, kettlebells',i:'One station each minute, six times through. Pick numbers that take about 40 seconds so you get some rest.',x:[['run-warmjog','5 min',1],['hx-ski','40 s'],['hx-wallball','15'],['hx-row','40 s'],['hx-farmer','40 s']]},
+ {id:'hx-amrap',cat:'hyrox',n:'Hyrox engine AMRAP',f:{t:'amrap',m:25},d:'35 min',e:'Rower, sandbag, some floor space',i:'A steady 25 minutes at a pace you could hold for an hour. Consistent rounds matter more than a fast first one.',x:[['hx-row','500 m'],['hx-bbj','20 m'],['hx-lunge','20 m'],['hx-run','400 m']]},
+ {id:'hx-sled',cat:'hyrox',n:'Sled strength',f:{t:'e2mom',r:10,a:1},d:'30 min',e:'Sled, rope, a strip of turf',i:'A push one round, a pull the next, five of each. Start light and add weight while you can keep moving without stopping.',x:[['run-warmjog','5 min',1],['hx-push','2 × 12.5 m'],['hx-pull','2 × 12.5 m']]},
+ {id:'hx-wall',cat:'hyrox',n:'Wall ball ladder',f:{t:'ladder',m:25},d:'30 min',e:'Wall ball, somewhere to run',i:'10 wall balls and a 200 m run, then 20, 30, 20 and 10, with the same run after each. That is 90 wall balls on tired legs.',x:[['hx-wallball','10-20-30-20-10'],['hx-run','200 m after each set']]},
+ {id:'hx-erg',cat:'hyrox',n:'Erg intervals',f:{t:'interval',w:120,s:60,r:4,g:60},d:'40 min',e:'SkiErg, rower, air bike',i:'2 minutes on and 1 minute off, moving along the machines, four times through. Hard but even: look at the numbers and match them each round.',x:[['hx-ski','2 min'],['hx-row','2 min'],['cf-bike','2 min']]},
+ {id:'hx-home',cat:'hyrox',n:'Hyrox at home',f:{t:'sim'},d:'50 min',e:'A kettlebell or loaded backpack, somewhere to run',i:'No machines. Four runs with swaps for the stations: swings for the SkiErg, bear crawls for the sled, thrusters for the wall balls.',x:[['hx-run','1 km'],['kb-swing','40'],['hx-run','1 km'],['cal-bear-crawl','4 × 10 m'],['hx-run','1 km'],['kb-suitcase','100 m each side'],['hx-run','1 km'],['kb-thruster','30']]},
+ {id:'hx-half',cat:'hyrox',n:'Half simulation',f:{t:'sim',m:75},d:'50 min',e:'A Hyrox gym or full set of equipment',i:'All eight stations at half distance. A good test 3 to 5 weeks before a race, or a hard session by itself.',x:[['hx-run','500 m'],['hx-ski','500 m'],['hx-run','500 m'],['hx-push','25 m'],['hx-run','500 m'],['hx-pull','25 m'],['hx-run','500 m'],['hx-bbj','40 m'],['hx-run','500 m'],['hx-row','500 m'],['hx-run','500 m'],['hx-farmer','100 m'],['hx-run','500 m'],['hx-lunge','50 m'],['hx-run','500 m'],['hx-wallball','50']]},
+ {id:'hx-full',cat:'hyrox',n:'Full simulation',f:{t:'sim'},d:'90 min',e:'A Hyrox gym or full set of equipment',i:'The whole race in order. Very demanding, so once or twice in a training block is enough, never in the last two weeks before a race. Weights and rules can change each season: check the current rulebook if you are racing.',x:[['hx-run','1 km'],['hx-ski','1000 m'],['hx-run','1 km'],['hx-push','50 m'],['hx-run','1 km'],['hx-pull','50 m'],['hx-run','1 km'],['hx-bbj','80 m'],['hx-run','1 km'],['hx-row','1000 m'],['hx-run','1 km'],['hx-farmer','200 m'],['hx-run','1 km'],['hx-lunge','100 m'],['hx-run','1 km'],['hx-wallball','100']]},
  {id:'mob-morning',cat:'mob',n:'Morning mobility',d:'10 min',e:'A mat',i:'One slow round. Move only as far as feels good.',x:[['mob-catcow','10'],['mob-wgs','5 each side'],['mob-openbook','8 each side'],['mob-deepsquat','60 s'],['mob-downdog','5 breaths'],['mob-ankle','10 each way']]},
  {id:'mob-postrun',cat:'mob',n:'After a run',d:'12 min',e:'A wall',i:'Hold each stretch and breathe slowly. A mild pull, never pain.',x:[['mob-calf','45 s each side'],['mob-hamstring','45 s each side'],['mob-hipflexor','45 s each side'],['mob-quad','45 s each side'],['mob-fig4','45 s each side'],['mob-child','60 s']]},
  {id:'mob-hips',cat:'mob',n:'Hips and lower back',d:'15 min',e:'A mat and a wall',i:'Longer holds for tight hips and a stiff lower back.',x:[['mob-9090','8 each side'],['mob-pigeon','60 s each side'],['mob-couch','60 s each side'],['mob-supine-twist','45 s each side'],['cal-glute-bridge','2 × 12'],['mob-child','60 s']]},
@@ -1712,7 +1818,7 @@ var READY=[
  {id:'mob-hikers',cat:'mob',n:"Hiker's feet and ankles",d:'12 min',e:'A tennis ball, a wall',i:'Strong, supple feet and ankles for uneven ground. Good the night before a long hike.',x:[['mob-foot-roll','1 min each foot'],['mob-toe','45 s'],['mob-knee-wall','10 each side'],['mob-calf','45 s each side'],['mob-soleus','45 s each side'],['mob-ankle','10 each way']]},
  {id:'mob-full',cat:'mob',n:'Full-body stretch',d:'20 min',e:'A mat',i:'A bit of everything, held gently. Once or twice a week.',x:[['mob-side','30 s each side'],['mob-low-lunge','45 s each side'],['mob-half-split','45 s each side'],['mob-downdog','5 breaths'],['mob-pigeon','60 s each side'],['mob-seated-twist','30 s each side'],['mob-triceps','30 s each side'],['mob-child','60 s']]},
  {id:'mob-bed',cat:'mob',n:'Bedtime stretch',d:'10 min',e:'Your bed or a mat',i:'Slow and quiet, to wind down after a shift or a long day.',x:[['mob-neck','5 each way'],['mob-child','60 s'],['mob-supine-twist','45 s each side'],['mob-happy-baby','60 s'],['mob-legs-wall','3 min']]},
- {id:'run-start',cat:'run',n:'Run/walk starter',d:'25 min',e:'Running shoes',i:'For building up to continuous running. When it feels easy, run 2 min and walk 1.',x:[['run-warmwalk','5 min'],['run-runwalk','1 min run, 2 min walk × 6'],['run-cooldown','5 min']]},
+ {id:'run-start',cat:'run',n:'Run/walk starter',f:{t:'interval',w:60,s:120,r:6},d:'25 min',e:'Running shoes',i:'For building up to continuous running. When it feels easy, run 2 min and walk 1.',x:[['run-warmwalk','5 min',1],['run-runwalk','1 min run, 2 min walk × 6'],['run-cooldown','5 min',1]]},
  {id:'run-easy',cat:'run',n:'Easy run with strides',d:'40 min',e:'Running shoes',i:'Keep the run easy and conversational. The strides wake the legs up without making the session hard.',x:[['run-warmwalk','5 min'],['run-easy','25 min'],['run-strides','4 × 20 s'],['run-cooldown','5 min'],['mob-calf','45 s each side']]},
  {id:'run-hills',cat:'run',n:'Hill repeats',d:'35 min',e:'A steady hill of 1–2 minutes',i:'Strength for trek climbs. Push the uphills, recover fully on the way down.',x:[['run-warmjog','10 min'],['run-drills','2 × 20 m each'],['run-hills','6 × 60 s uphill'],['run-cooldown','5 min']]},
  {id:'run-tempo',cat:'run',n:'Tempo run',d:'40 min',e:'Running shoes',i:'Builds the pace you can hold for longer. Only once a week, on a home week.',x:[['run-warmjog','10 min'],['run-tempo','15–20 min'],['run-cooljog','10 min'],['mob-hipflexor','45 s each side']]},
@@ -1722,10 +1828,10 @@ var READY=[
  {id:'walk-incline',cat:'run',n:'Incline treadmill walk',d:'35 min',e:'A treadmill',i:'Hill fitness when you cannot get outside. Build the incline gradually.',x:[['run-warmwalk','5 min'],['run-incline','25 min at 8–12% incline'],['run-cooldown','5 min']]},
  {id:'walk-shift',cat:'run',n:'Easy walk after a shift',d:'25 min',e:'Walking shoes',i:'Loosens tired legs after a long shift without adding fatigue.',x:[['run-easywalk','20 min'],['mob-calf','45 s each side'],['mob-hamstring','45 s each side']]},
  {id:'run-progress',cat:'run',n:'Progression run',d:'40 min',e:'Running shoes',i:'Start easy and finish strong. A gentler way into faster running than a tempo run.',x:[['run-warmwalk','5 min'],['run-progression','30 min, faster every 10 min'],['run-cooldown','5 min'],['mob-calf','45 s each side']]},
- {id:'run-intervals',cat:'run',n:'3-minute intervals',d:'50 min',e:'Running shoes, a flat route',i:'A hard session for fitness. No more than once a week, well away from heavy leg days and hills.',x:[['run-warmjog','10 min'],['run-askip','2 × 20 m'],['run-strides','3 × 20 s'],['run-longint','5 × 3 min, 2 min jog'],['run-cooljog','10 min']]},
+ {id:'run-intervals',cat:'run',n:'3-minute intervals',f:{t:'interval',w:180,s:120,r:5},d:'50 min',e:'Running shoes, a flat route',i:'A hard session for fitness. No more than once a week, well away from heavy leg days and hills.',x:[['run-warmjog','10 min',1],['run-askip','2 × 20 m',1],['run-strides','3 × 20 s',1],['run-longint','5 × 3 min, 2 min jog'],['run-cooljog','10 min',1]]},
  {id:'run-form',cat:'run',n:'Running form drills',d:'25 min',e:'20 m of flat ground',i:'Lighter, quicker feet. Slow and neat first; walk back between each drill.',x:[['run-warmjog','8 min'],['run-amarch','2 × 20 m'],['run-askip','2 × 20 m'],['run-highknees','2 × 20 m'],['run-buttkicks','2 × 20 m'],['run-ankling','2 × 20 m'],['run-strides','4 × 20 s']]},
  {id:'run-longday',cat:'run',n:'Long easy run',d:'75 min',e:'Running shoes, water',i:'Easy from start to finish. Cut it short if you are coming off night shifts.',x:[['run-warmwalk','5 min'],['run-long','60 min'],['run-cooldown','5 min'],['mob-hipflexor','45 s each side'],['mob-hamstring','45 s each side']]},
- {id:'walk-interval',cat:'run',n:'Interval walking',d:'40 min',e:'Walking shoes, a watch or phone',i:'Three minutes fast, three minutes easy, known as Japanese walking after the university study that tested it. Low impact and works well on a work swing.',x:[['run-warmwalk','5 min'],['run-intervalwalk','5 × 3 min fast, 3 min easy'],['run-cooldown','5 min']]},
+ {id:'walk-interval',cat:'run',n:'Interval walking',f:{t:'interval',w:180,s:180,r:5},d:'40 min',e:'Walking shoes, a watch or phone',i:'Three minutes fast, three minutes easy, known as Japanese walking after the university study that tested it. Low impact and works well on a work swing.',x:[['run-warmwalk','5 min',1],['run-intervalwalk','5 × 3 min fast, 3 min easy'],['run-cooldown','5 min',1]]},
  {id:'walk-12330',cat:'run',n:'12-3-30 treadmill',d:'40 min',e:'A treadmill',i:'12% incline, 4.8 km/h (3 mph), 30 minutes. If that is too steep, start at 5% and add a little each week.',x:[['run-warmwalk','5 min on the flat'],['run-12330','30 min at 12%, 4.8 km/h'],['run-cooldown','5 min on the flat'],['mob-calf','45 s each side']]},
  {id:'walk-feet',cat:'run',n:'Strong feet and shins',d:'15 min',e:'20 m of flat ground, a step',i:'Small exercises for runners and hikers. Do them two or three times a week, on fresh legs.',x:[['run-heel','2 × 20 m'],['run-toewalk','2 × 20 m'],['run-backward','3 × 20 m'],['cal-calf','2 × 15 each leg'],['run-pogo','2 × 15'],['mob-ankle','10 each way']]},
  {id:'cyc-recovery',cat:'cyc',n:'Easy recovery spin',d:'30 min',e:'A bike or stationary bike',i:'Flushes out tired legs without adding fatigue. Keep it genuinely easy.',x:[['cyc-warm','5 min'],['cyc-easy','20 min'],['cyc-cool','5 min']]},
@@ -1744,6 +1850,252 @@ var READY=[
  {id:'hike-stairs',cat:'hike',n:'Stairs and step-ups',d:'45 min',e:'Stairs or a sturdy step, a pack with 5–10 kg',i:'Hiking fitness when you cannot get to the hills, such as on a work swing.',x:[['run-warmwalk','5 min'],['hike-stairs','10 × 2 flights'],['hike-stepups','3 × 12 each leg'],['hike-balance','2 × 30 s each foot'],['mob-calf','45 s each side']]},
  {id:'hike-trekprep',cat:'hike',n:'Trek rehearsal weekend',d:'2 days',e:'Full trek gear',i:'Two days in a row on trails, the second on tired legs, with the gear you will carry on the trek. Do it 3–4 weeks before you go.',x:[['hike-b2b','2 days, 3–4 hours each'],['hike-pace','keep it all day'],['hike-downhill','on every descent'],['mob-pigeon','60 s each side each evening']]}
 ];
+/* ---------- workout styles (EMOM, AMRAP, For time…), their timer and the list of terms ---------- */
+// id, short name, full name, how it works
+var STYLES=[
+ ['emom','EMOM','Every minute on the minute','Start the reps when each minute begins, then rest for whatever is left of it. If you get less than about 15 seconds of rest, do fewer reps.'],
+ ['e2mom','E2MOM','Every 2 minutes on the minute','The same as an EMOM with two minutes for each round. The longer rest suits heavier lifts.'],
+ ['e3mom','E3MOM','Every 3 minutes on the minute','Three minutes for each round, for longer pieces of work or heavy lifts.'],
+ ['amrap','AMRAP','As many rounds as possible','Go through the list again and again until the time runs out. Your score is the rounds you finish, plus any extra reps.'],
+ ['fortime','For time','Finish the work as fast as you can','The work is fixed and the clock counts up. Your score is your time. Keep your form; slow down if it slips.'],
+ ['rft','RFT','Rounds for time','Do a set number of rounds as fast as you can with good form. Your score is your time.'],
+ ['chipper','Chipper','One long list, done once','Finish all the reps of one exercise before you move to the next, chipping away at the list. Your score is your time.'],
+ ['ladder','Ladder','The reps go up or down each round','For example 21-15-9: 21 of each exercise, then 15, then 9. Others climb 1, 2, 3 and so on.'],
+ ['tabata','Tabata','20 seconds on, 10 seconds off, 8 times','Four minutes for each exercise. Work hard for every 20 seconds, and count your lowest round as your score.'],
+ ['interval','Intervals','Timed work, then timed rest','Work through the list with a set time on and a set time off. Also called a circuit.'],
+ ['deathby','Death by','One more rep every minute','Do 1 rep in the first minute, 2 in the second, 3 in the third. You are finished when you cannot fit the reps in the minute.'],
+ ['sim','Hyrox simulation','Run, station, run, station','Practise the race: a run before every station, with the clock going the whole time. Your score is your time.']
+];
+var STYLEMAP={}; STYLES.forEach(function(s){STYLEMAP[s[0]]=s});
+var STYLE_DEF={emom:{r:12,a:1},e2mom:{r:6,a:0},e3mom:{r:5,a:0},amrap:{m:12},fortime:{m:0},rft:{r:5,m:0},chipper:{m:0},ladder:{m:0},tabata:{r:8,w:20,s:10,g:60},interval:{w:40,s:20,r:3,g:60},deathby:{r:20},sim:{m:0}};
+// Clean up a saved style: known type, whole numbers, sensible limits. f = {t type, m minutes or time cap, r rounds, w work s, s rest s, g rest between rounds s, a one exercise at a time}
+function stNorm(f){
+  if(!f||!STYLE_DEF.hasOwnProperty(f.t)) return null;
+  var d=STYLE_DEF[f.t], o={t:f.t}, lim={m:[f.t==='amrap'?1:0,180],r:[1,60],w:[5,900],s:[0,900],g:[0,900],a:[0,1]};
+  Object.keys(d).forEach(function(k){ var v=parseInt(f[k],10); o[k]=isNaN(v)?d[k]:Math.min(lim[k][1],Math.max(lim[k][0],v)) });
+  if(f.t==='tabata'){o.r=8; o.w=20; o.s=10}
+  return o;
+}
+function secTxt(s){return s%60||!s?s+' s':(s/60)+' min'}
+function stLabel(f){
+  var n=STYLEMAP[f.t][1], cap=f.m?' · '+f.m+' min cap':'';
+  if(f.t==='emom') return n+' '+f.r+' min';
+  if(f.t==='e2mom'||f.t==='e3mom') return n+' × '+f.r;
+  if(f.t==='amrap') return n+' '+f.m+' min';
+  if(f.t==='rft') return f.r+' RFT'+cap;
+  if(f.t==='interval') return secTxt(f.w)+' on, '+secTxt(f.s)+' off × '+f.r;
+  return n+(f.t==='deathby'?'':cap);
+}
+function stTimed(ex){ return ex.filter(function(e){return !e.o}) }
+// The timed blocks of a style: {w 1 for work, s seconds, i exercise (-1 = all), l label}
+function stBlocks(f,n){
+  var b=[], P={emom:60,e2mom:120,e3mom:180}[f.t], i, j; n=Math.max(1,n);
+  if(P) for(i=0;i<f.r;i++) b.push({w:1,s:P,i:f.a&&n>1?i%n:-1,l:(P===60?'Minute ':'Round ')+(i+1)+' of '+f.r});
+  else if(f.t==='deathby') for(i=0;i<f.r;i++) b.push({w:1,s:60,i:-1,l:'Minute '+(i+1)+': '+(i+1)+(i?' reps':' rep')});
+  else if(f.t==='tabata'){ for(j=0;j<n;j++) for(i=0;i<8;i++){ b.push({w:1,s:20,i:j,l:'Round '+(i+1)+' of 8'}); b.push({w:0,s:i<7?10:f.g,i:i<7?j:j+1,l:'Rest'}) } b.pop() }
+  else if(f.t==='interval'){ for(i=0;i<f.r;i++) for(j=0;j<n;j++){ var last=j===n-1; b.push({w:1,s:f.w,i:j,l:'Round '+(i+1)+' of '+f.r}); b.push({w:0,s:last&&n>1?f.g:f.s,i:last?0:j+1,l:'Rest'}) } b.pop() }
+  return b.filter(function(x){return x.s>0});
+}
+function stSecs(f,n){ return f.t==='amrap'?f.m*60:f.t==='deathby'?0:stBlocks(f,n).reduce(function(a,x){return a+x.s},0) }
+
+/* the timer: worked out from the clock, so it stays right when the phone locks or the app is closed */
+var ST_LS='gt-style.v1', ST_LEAD=10000, stT=lsJ(ST_LS), stCue=null, stSaid='', stB=null;
+function stSave(){ stB=null; lsS(ST_LS,stT) }
+function stOn(){ return !!(stT&&stT.k&&STYLEMAP[(stT.f||{}).t]) }
+function stRunning(){ return stOn()&&!!stT.start }
+function stMs(){ return (stT.acc||0)+(stT.start?Date.now()-stT.start:0)-ST_LEAD }
+function stPos(){ // where the timer is now
+  var e=stT.end!=null?stT.end:stMs(), f=stT.f, t=0, i;
+  stB=stB||stBlocks(f,stT.ex.length);
+  if(e<0) return {k:'ready',id:'ready',left:-e};
+  if(stB.length){ for(i=0;i<stB.length;i++){ if(e<t+stB[i].s*1000) return {k:'block',id:'b'+i,b:stB[i],n:i,left:t+stB[i].s*1000-e,e:e}; t+=stB[i].s*1000 } return {k:'over',e:t} }
+  if(f.m&&e>=f.m*60000) return {k:'over',e:f.m*60000};
+  return f.t==='amrap'?{k:'down',id:'go',left:f.m*60000-e,e:e}:{k:'up',id:'go',left:f.m?f.m*60000-e:0,e:e};
+}
+function stStart(w){
+  unlockAudio(); restStop();
+  stT={k:w.key,src:w.src,id:w.id,n:w.n,c:w.c,f:w.f,ex:stTimed(w.ex).map(function(e){return {n:e.n,sr:e.sr}}),start:Date.now(),acc:0,rd:0,date:TODAY};
+  stCue='ready'; stSaid=''; stSave(); wakeOn(); render();
+}
+function stPause(){ if(stT.start){ stT.acc=(stT.acc||0)+Date.now()-stT.start; stT.start=null; stSave(); wakeOff(); render() } }
+function stResume(){ unlockAudio(); if(stT.end!=null) return; stT.start=Date.now(); stSave(); wakeOn(); render() }
+function stClear(){ stT={}; stSave(); wakeOff(); render() }
+function stScore(over){ // a first go at the score, which can be changed before saving
+  var f=stT.f, e=stT.end, rd=stT.rd||0, i=0, t=0, work=0;
+  if(f.t==='amrap') return rd+(rd===1?' round':' rounds');
+  if(!stB) stB=stBlocks(f,stT.ex.length);
+  if(stB.length){
+    for(;i<stB.length;i++){ t+=stB[i].s*1000; if(t>e) break; if(stB[i].w) work++ }
+    if(f.t==='deathby') return work+(work===1?' minute':' minutes');
+    return work+' of '+stB.filter(function(x){return x.w}).length+(f.t==='emom'?' minutes':' rounds');
+  }
+  return over?(f.t==='rft'?rd+' of '+f.r+' rounds, time cap':'Time cap'):clock(e);
+}
+function stEnd(over,at){
+  if(!stOn()||stT.end!=null) return;
+  var e=Math.max(0,at!=null?at:stMs()); if(!over&&stMs()<0){ stClear(); return }
+  stT.end=e; stT.start=null; stT.acc=0; stT.score=stScore(over); stSave(); wakeOff();
+  if(over){ playSound(); if(countdownOn()) speak('Time'); try{ if(navigator.vibrate) navigator.vibrate([300,150,300]) }catch(x){} }
+  if(!typing()) render();
+}
+function stLog(){
+  var el=document.getElementById('st-score'), r=String(el?el.value:stT.score||'').trim().slice(0,60), d=stT.date||TODAY;
+  xSet(d,stT.k,null); xSet(d,stT.k,{k:stT.k,n:stT.n,c:stT.c,m:Math.min(600,Math.max(1,Math.round(stT.end/60000))),r:r});
+  stT={}; stSave(); render(); toast('Saved to '+(d===TODAY?'today':dShort(d)));
+}
+function stTick(){
+  if(!stRunning()) return;
+  var p=stPos();
+  if(p.k==='over'){ stEnd(true,p.e); return }
+  if(p.id!==stCue){
+    var first=stCue===null; stCue=p.id;
+    if(!first&&p.id!=='ready'){ playSound();
+      if(countdownOn()&&p.k==='block'&&stT.ex.length>1&&p.b.i>-1&&stT.ex[p.b.i]) speak((p.b.w?'':'Rest. Next, ')+stT.ex[p.b.i].n);
+      else if(countdownOn()&&p.k==='block'&&!p.b.w) speak('Rest') }
+  }
+  if(countdownOn()&&p.left){ var s=Math.ceil(p.left/1000), key=p.id+s; if(s>=1&&s<=3&&stSaid!==key){ stSaid=key; speak(String(s)) } }
+  stPaint(p);
+}
+function stLines(p){ // clock, line above, line below
+  var x=stT.ex, f=stT.f, one=function(i){return x[i]?x[i].n+(x[i].sr?' · '+x[i].sr:''):''}, all=x.length>5?'Work down the list below':x.map(function(e){return e.n+(e.sr&&String(e.sr).length<13?' '+e.sr:'')}).join(' · ');
+  if(p.k==='ready') return [String(Math.ceil(p.left/1000)),'Get ready',f.t==='amrap'||!stB||!stB.length||stB[0].i<0?all:one(stB[0].i)];
+  if(p.k==='block'){ var what=p.b.i>-1?one(p.b.i):all; return [clock(p.left+999),p.b.l,(p.b.w?'':'Next: ')+what] }
+  if(p.k==='down') return [clock(p.left+999),(stT.rd||0)+(stT.rd===1?' round':' rounds')+' done',all];
+  return [clock(p.e),f.t==='rft'?'Round '+Math.min(f.r,(stT.rd||0)+1)+' of '+f.r:(f.m?'Time cap '+f.m+' min':'Clock is going'),all];
+}
+function stPaint(p){
+  var l=null, c=document.getElementById('st-clock'), pl=document.getElementById('st-pill');
+  if(c||pl) l=stLines(p||stPos());
+  if(pl) pl.textContent='⏱ '+STYLEMAP[stT.f.t][1]+' '+l[0];
+  if(!c) return;
+  c.textContent=l[0];
+  var a=document.getElementById('st-l1'), b=document.getElementById('st-l2'), box=document.getElementById('st-box');
+  if(a.textContent!==l[1]) a.textContent=l[1]; if(b.textContent!==l[2]) b.textContent=l[2];
+  p=p||stPos(); var rest=p.k==='ready'||(p.k==='block'&&!p.b.w); if(box.classList.contains('resting-now')!==rest) box.classList.toggle('resting-now',rest);
+}
+function stPast(k){
+  var a=[]; Object.keys(state.logs).sort().reverse().forEach(function(d){ xList(d).forEach(function(e){ if(e.k===k&&e.r) a.push([d,e.r]) }) });
+  return a.length?'<div class="stpast"><span class="lbl">Your scores</span>'+a.slice(0,5).map(function(x){return '<div class="lift"><span>'+esc(dShort(x[0]))+'</span><b>'+esc(x[1])+'</b></div>'}).join('')+'</div>':'';
+}
+function stPanel(w){
+  var f=w.f, s=STYLEMAP[f.t], h='<div class="panel stp" id="st-box">';
+  if(stOn()&&stT.k===w.key){
+    var tf=stT.f;
+    if(stT.end!=null) return h+'<h3>'+esc(stLabel(tf))+' finished</h3><p class="sub">You went for '+clock(stT.end)+'. Change the score if it is not right.</p>'
+      +'<div class="field"><label for="st-score">Your score</label><input id="st-score" value="'+esc(stT.score||'')+'" maxlength="60" autocomplete="off"></div>'
+      +'<div class="btnrow"><button class="btnp primary" data-act="st-log">Save to my log</button><button class="btnp" data-act="st-clear">Do not save</button></div></div>';
+    var p=stPos(); if(p.k==='over') p={k:'ready',left:0}; var l=stLines(p), rounds=tf.t==='amrap'||tf.t==='rft';
+    return h+'<div class="lbl">'+esc(stLabel(tf))+(stT.start?'':' · paused')+'</div><div class="stl1" id="st-l1">'+esc(l[1])+'</div><div class="clock" id="st-clock">'+l[0]+'</div><div class="stl2" id="st-l2">'+esc(l[2])+'</div>'
+      +(rounds?'<div class="btnrow"><button class="btnp primary stbig" data-act="st-round">Round done</button><button class="btnp" data-act="st-unround" aria-label="Take one round off"'+(stT.rd?'':' disabled')+'>−1</button></div>':'')
+      +'<div class="btnrow">'+(stT.start?'<button class="btnp" data-act="st-pause">Pause</button>':'<button class="btnp" data-act="st-resume">Resume</button>')
+      +'<button class="btnp'+(rounds?'':' primary')+'" data-act="st-finish">'+(stB&&stB.length||tf.t==='amrap'?'Stop here':'Finished')+'</button></div></div>';
+  }
+  h+='<h3>'+esc(stLabel(f))+'</h3><p class="sub"><b>'+esc(s[2])+'.</b> '+esc(s[3])+'</p>';
+  if(stOn()) h+='<p class="sub">The timer for <b>'+esc(stT.n)+'</b> is still open. Finish that one first.</p><button class="btnp" data-act="st-open">Go to it</button>';
+  else h+='<button class="btnp primary" data-act="st-start">Start '+(/^(for time|death|hyrox|interval|ladder|chipper)/i.test(s[1])?'the':esc(s[1]))+' timer</button>';
+  return h+stPast(w.key)+'</div>';
+}
+/* choosing and changing a style */
+function styleSelect(id,cur,first,counts){
+  return '<select id="'+id+'"><option value="">'+first+'</option>'+STYLES.filter(function(s){return !counts||counts[s[0]]||cur===s[0]}).map(function(s){
+    return '<option value="'+s[0]+'"'+(cur===s[0]?' selected':'')+'>'+esc(s[1]===s[2]?s[1]:s[1]+': '+s[2].charAt(0).toLowerCase()+s[2].slice(1))+(counts?' ('+(counts[s[0]]||0)+')':'')+'</option>'}).join('')+'</select>';
+}
+function stLength(f,n){
+  var o=stNorm(f); if(!o) return ''; var s=stSecs(o,n);
+  if(!n&&(o.t==='tabata'||o.t==='interval')) return 'Add exercises to see how long it takes.';
+  return s?'Timed part: '+(s<60?s+' s':(Math.round(s/6)/10)+' min')+'.':'';
+}
+function styleFields(b){
+  var f=b.f||{}, h='<div class="panel"><h2>Workout style</h2><div class="field"><label for="wb-style">Style</label>'+styleSelect('wb-style',f.t,'Normal sets and reps')+'</div>';
+  if(!STYLE_DEF[f.t]) return h+'<p class="sub">Pick a style such as EMOM or AMRAP and the workout gets its own timer.</p></div>';
+  var num=function(k,label,hint){return '<div class="field"><label for="wb-st-'+k+'">'+label+'</label><input id="wb-st-'+k+'" data-st="'+k+'" inputmode="numeric" value="'+esc(f[k]==null||(k==='m'&&!+f[k])?'':f[k])+'" placeholder="'+(hint||'')+'"></div>'};
+  h+='<p class="sub">'+esc(STYLEMAP[f.t][3])+'</p><div class="fields">';
+  if(f.t==='emom') h+=num('r','Minutes'); else if(f.t==='e2mom'||f.t==='e3mom'||f.t==='rft'||f.t==='interval') h+=num('r','Rounds');
+  if(f.t==='deathby') h+=num('r','Stop after (minutes)');
+  if(f.t==='amrap') h+=num('m','Minutes'); else if('m' in STYLE_DEF[f.t]) h+=num('m','Time cap (minutes)','None');
+  if(f.t==='interval') h+=num('w','Work (seconds)')+num('s','Rest (seconds)');
+  if(f.t==='interval'||f.t==='tabata') h+=num('g',f.t==='tabata'?'Rest between exercises (seconds)':'Rest between rounds (seconds)');
+  if('a' in STYLE_DEF[f.t]) h+='<div class="field full"><label for="wb-st-a">Each '+(f.t==='emom'?'minute':'round')+' do</label><select id="wb-st-a" data-st="a"><option value="1"'+(+f.a?' selected':'')+'>One exercise, taking turns</option><option value="0"'+(+f.a?'':' selected')+'>All of the exercises</option></select></div>';
+  return h+'</div><p class="sub" id="wb-stlen">'+stLength(f,stTimed(b.ex).length)+'</p></div>';
+}
+function setStyle(t){ var b=state.wb; b.f=STYLE_DEF[t]?Object.assign({t:t},STYLE_DEF[t]):null; render() }
+/* the terms, in plain words */
+var TERMS=[
+ ['CrossFit words',[
+  ['WOD','Workout of the day.'],
+  ['Metcon','Metabolic conditioning: a hard workout that gets you puffing, usually with a clock.'],
+  ['Box','A CrossFit gym.'],
+  ['Rx','Done exactly as written, with the weights and moves listed.'],
+  ['Scaled','Made easier to suit you: less weight, fewer reps or a simpler move. Most people scale, and it still counts.'],
+  ['Benchmark','A standard workout you repeat every few months to see how you have improved. Many have names, such as Cindy, Helen and Fran.'],
+  ['Hero WOD','A long, hard workout named after someone who died serving, such as Murph.'],
+  ['Time cap','The longest you are allowed. When it runs out, you stop.'],
+  ['No rep','A rep that does not count because it was not done fully.'],
+  ['Unbroken (UB)','All the reps in one go, without putting the weight down or dropping off the bar.'],
+  ['Touch and go (TnG)','Reps where the weight taps the floor and goes straight back up.'],
+  ['Buy-in','Something you do once before the main workout starts.'],
+  ['Cash-out','Something you do once at the end, to finish.'],
+  ['Couplet, triplet','A workout with two moves, or with three.'],
+  ['21-15-9','A common rep pattern: 21 of each move, then 15, then 9.'],
+  ['AFAP','As fast as possible.'],
+  ['1RM','One-rep max: the most weight you can lift once. 5RM is the most you can lift five times.'],
+  ['PR or PB','Personal record or personal best.'],
+  ['DNF','Did not finish.']]],
+ ['Short names for moves',[
+  ['DU, SU','Double-under and single-under, with a skipping rope.'],
+  ['T2B, K2E','Toes-to-bar and knees-to-elbows.'],
+  ['C2B','Chest-to-bar pull-up.'],
+  ['HSPU','Handstand push-up.'],
+  ['HRPU','Hand-release push-up.'],
+  ['MU, BMU, RMU','Muscle-up, on a bar or on rings.'],
+  ['KBS','Kettlebell swing.'],
+  ['WB','Wall ball.'],
+  ['BJ, BJO','Box jump and box jump-over.'],
+  ['BBJ','Burpee broad jump.'],
+  ['DL, BS, FS, OHS','Deadlift, back squat, front squat and overhead squat.'],
+  ['C&J','Clean and jerk.'],
+  ['S2OH, G2OH','Shoulder to overhead and ground to overhead, any way you like.'],
+  ['SDHP','Sumo deadlift high pull.'],
+  ['GHD','Glute-ham developer: the bench used for back extensions and big sit-ups.']]],
+ ['Hyrox words',[
+  ['Hyrox','An indoor race: 8 runs of 1 km, with a workout station after each one.'],
+  ['The 8 stations','In order: SkiErg 1000 m, sled push 50 m, sled pull 50 m, burpee broad jumps 80 m, row 1000 m, farmers carry 200 m, sandbag lunges 100 m, 100 wall balls.'],
+  ['Roxzone','The area between the running track and the stations. Time you spend there counts, so keep moving.'],
+  ['Compromised running','Running on tired legs, straight after a station. It is the skill Hyrox tests most.'],
+  ['Simulation','A practice race with all or part of the course.'],
+  ['Open, Pro','The two solo divisions. Pro uses heavier weights.'],
+  ['Doubles, Relay','Doubles is two people running together and sharing the stations. Relay is a team of four, two legs each.'],
+  ['Split','Your time for one part of the race, such as a 1 km run.'],
+  ['Erg','An exercise machine that measures your work, such as a rower or SkiErg.']]]
+];
+function viewTerms(){
+  var n=styleCounts(allReady()), row=function(a,b,x){return '<div class="term"><b>'+esc(a)+'</b><p>'+esc(b)+'</p>'+(x||'')+'</div>'};
+  return '<button class="linkbtn" data-act="terms-back">‹ All workouts</button><div><div class="eyebrow">In plain words</div><h1 class="title">Workout terms</h1></div>'
+    +'<div class="panel"><h2>Workout styles</h2>'+STYLES.map(function(s){return row(s[1],s[2]+'. '+s[3],n[s[0]]?'<button class="linkbtn" data-act="terms-style" data-v="'+s[0]+'">See '+n[s[0]]+' workout'+(n[s[0]]===1?'':'s')+'</button>':'')}).join('')+'</div>'
+    +TERMS.map(function(g){return '<div class="panel"><h2>'+esc(g[0])+'</h2>'+g[1].map(function(x){return row(x[0],x[1])}).join('')+'</div>'}).join('');
+}
+// Ticking off an exercise in a timed workout must not start a rest countdown on top of its own timer
+function styleOpen(){ if(state.tab!=='workouts'||!state.wo) return false; var w=findWorkout(state.wo.src,state.wo.id); return !!(w&&w.f) }
+function styleCounts(all){ var n={}; all.forEach(function(w){ if(w.f) n[w.f.t]=(n[w.f.t]||0)+1 }); return n }
+function styleClick(a,b){
+  var w=state.wo&&findWorkout(state.wo.src,state.wo.id);
+  if(a==='st-start'){ if(w&&w.f&&!stOn()) stStart(w); return true }
+  if(a==='st-pause'){ stPause(); return true }
+  if(a==='st-resume'){ stResume(); return true }
+  if(a==='st-round'){ stT.rd=(stT.rd||0)+1; stSave(); if(stT.f.t==='rft'&&stT.rd>=stT.f.r&&stMs()>=0) stEnd(false); else render(); return true }
+  if(a==='st-unround'){ stT.rd=Math.max(0,(stT.rd||0)-1); stSave(); render(); return true }
+  if(a==='st-finish'){ stEnd(false); return true }
+  if(a==='st-log'){ stLog(); return true }
+  if(a==='st-clear'){ stClear(); return true }
+  if(a==='st-open'){ state.wtab='ready'; state.wb=null; state.terms=false; state.wo={src:stT.src,id:stT.id};
+    if(!findWorkout(stT.src,stT.id)){ state.wo=null; stClear(); toast('That workout was deleted, so its timer is closed') }
+    if(state.tab!=='workouts') location.hash='workouts'; else render(); window.scrollTo(0,0); return true }
+  if(a==='terms'){ state.terms=true; render(); window.scrollTo(0,0); return true }
+  if(a==='terms-back'){ state.terms=false; render(); return true }
+  if(a==='terms-style'){ state.terms=false; state.wstyle=b.dataset.v; state.wcat='all'; render(); window.scrollTo(0,0); return true }
+  return false;
+}
+
 var WCATS=LIB_CATS.concat([['quick','Quick sessions'],['yoga','Yoga']]);
 function durMins(d){ d=String(d||''); var h=d.match(/(\d+(?:\.\d+)?)\s*(?:h\b|hour)/i); if(h) return Math.round(parseFloat(h[1])*60); if(/day/i.test(d)) return 0; return parseInt(d,10)||0 }
 function wcatLabel(c){ var x=WCATS.filter(function(y){return y[0]===c})[0]; return x?x[1]:'My workout' }
@@ -1752,23 +2104,24 @@ function slugify(t){ return String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').r
 // The same item can appear twice in a workout (warm-up and finish), so give repeats their own id to tick separately
 function uniqEx(w){ var seen={}; w.ex.forEach(function(e){ var n=seen[e.id]=(seen[e.id]||0)+1; if(n>1) e.id+='~'+n }); return w }
 function allReady(){
-  var a=READY.map(function(r){ return {src:'ready',id:r.id,cat:r.cat,n:r.n,d:r.d,e:r.e,i:r.i,key:'r:'+r.id,c:wcatLabel(r.cat),
-    ex:r.x.map(function(x){return libEx(x[0],x[1])}).filter(Boolean)} });
-  QUICK.forEach(function(q){ a.push({src:'ready',id:'q-'+slugify(q.n),cat:'quick',n:q.n.replace(/^\d+\.\s*/,''),d:q.d,e:q.e,i:q.i,key:'q:'+q.n,c:'Quick',
+  var a=READY.map(function(r){ return {src:'ready',id:r.id,cat:r.cat,n:r.n,d:r.d,e:r.e,i:r.i,f:stNorm(r.f),key:'r:'+r.id,c:wcatLabel(r.cat),
+    ex:r.x.map(function(x){return libEx(x[0],x[1],x[2])}).filter(Boolean)} });
+  QUICK.forEach(function(q){ a.push({src:'ready',id:'q-'+slugify(q.n),cat:'quick',n:q.n.replace(/^\d+\.\s*/,''),d:q.d,e:q.e,i:q.i,f:stNorm(q.f),key:'q:'+q.n,c:'Quick',
     ex:q.x.map(function(x){return {id:'n:'+slugify(x[0]),n:x[0],sr:x[1],cue:'',nw:true}})}) });
   YOGA.forEach(function(y){ a.push({src:'ready',id:'y-'+slugify(y.n),cat:'yoga',lv:y.lv,n:y.n,d:y.d,e:y.e,i:y.lv+'. '+y.i,key:'y:'+y.n,c:'Yoga',
     ex:y.x.map(function(x){return {id:'n:'+slugify(x[0]),n:x[0],sr:x[1],cue:'',nw:true}})}) });
   return a.map(uniqEx);
 }
-function myWorkouts(){ return (cfg.myWorkouts||[]).map(function(w){ return {src:'mine',id:w.id,cat:'mine',n:w.name,d:w.d||'',e:'',i:'',key:'m:'+w.id,c:'My workout',ex:w.ex||[]} }) }
+function myWorkouts(){ return (cfg.myWorkouts||[]).map(function(w){ return {src:'mine',id:w.id,cat:'mine',n:w.name,d:w.d||'',e:'',i:'',f:stNorm(w.f),key:'m:'+w.id,c:'My workout',ex:w.ex||[]} }) }
 function findWorkout(src,id){ return (src==='mine'?myWorkouts():allReady()).filter(function(w){return w.id===id})[0] }
 
 function wCard(w){
-  return '<button class="wcard" data-act="wo-open" data-src="'+w.src+'" data-id="'+esc(w.id)+'"><span class="eyebrow">'+esc(w.c)+(w.d?' · '+esc(w.d):'')+(xHas(TODAY,w.key)?' · done today':'')+'</span><b>'+esc(w.n)+'</b>'
+  return '<button class="wcard" data-act="wo-open" data-src="'+w.src+'" data-id="'+esc(w.id)+'"><span class="eyebrow">'+esc(w.c)+(w.f?' · '+esc(STYLEMAP[w.f.t][1]):'')+(w.d?' · '+esc(w.d):'')+(xHas(TODAY,w.key)?' · done today':'')+'</span><b>'+esc(w.n)+'</b>'
     +'<span class="sub">'+esc(w.ex.slice(0,4).map(function(e){return e.n}).join(', '))+(w.ex.length>4?' and '+(w.ex.length-4)+' more':'')+'</span></button>';
 }
 function viewWorkouts(){
   if(state.wb) return viewBuilder();
+  if(state.terms) return viewTerms();
   if(state.wo){ var w=findWorkout(state.wo.src,state.wo.id); if(w) return woDetail(w); state.wo=null }
   var t=state.wtab||'ready', h='<div><div class="eyebrow">Train any day</div><h1 class="title">Workouts</h1></div>';
   h+='<div class="seg" role="group" aria-label="Workouts section">'+[['ready','Ready-made'],['mine','My workouts'],['k14','14-Day']].map(function(x){return '<button data-act="wtab" data-v="'+x[0]+'" aria-pressed="'+(t===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
@@ -1777,11 +2130,14 @@ function viewWorkouts(){
     var mine=myWorkouts();
     h+='<button class="btnp primary" data-act="wb-new">+ Build a workout</button>';
     h+=mine.length?'<div class="list">'+mine.map(wCard).join('')+'</div>'
-      :'<p class="note">You have not built a workout yet. Tap <b>Build a workout</b> and pick exercises from the kettlebell, calisthenics, gym and mobility lists. You can also open any ready-made workout and tap <b>Copy and change it</b>.</p>';
+      :'<p class="note">You have not built a workout yet. Tap <b>Build a workout</b> and pick a style, such as EMOM or AMRAP, and exercises from any of the lists. You can also open any ready-made workout and tap <b>Copy and change it</b>.</p>';
     return h;
   }
-  var c=state.wcat||'all', all=allReady(), list=c==='all'?all:all.filter(function(w){return w.cat===c});
-  h+='<div class="chips" role="group" aria-label="Type of workout">'+[['all','All']].concat(WCATS).map(function(x){var n=x[0]==='all'?all.length:all.filter(function(w){return w.cat===x[0]}).length;
+  var c=state.wcat||'all', all=allReady(), sty=STYLE_DEF[state.wstyle]?state.wstyle:'';
+  h+='<div class="field"><label for="wo-style">Workout style</label>'+styleSelect('wo-style',sty,'Any style',styleCounts(all))+'</div><button class="linkbtn" data-act="terms" style="align-self:flex-start">What do the terms mean?</button>';
+  if(sty){ all=all.filter(function(w){return w.f&&w.f.t===sty}); h+='<p class="note"><b>'+esc(STYLEMAP[sty][2])+'.</b> '+esc(STYLEMAP[sty][3])+'</p>'; if(!all.some(function(w){return w.cat===c})) c='all' }
+  var list=c==='all'?all:all.filter(function(w){return w.cat===c});
+  h+='<div class="chips" role="group" aria-label="Type of workout">'+[['all','All']].concat(WCATS).map(function(x){var n=x[0]==='all'?all.length:all.filter(function(w){return w.cat===x[0]}).length; if(!n) return '';
     return '<button class="btnp sm" data-act="wcat" data-v="'+x[0]+'" aria-pressed="'+(c===x[0])+'">'+esc(x[1])+' <span class="ct">'+n+'</span></button>'}).join('')+'</div>';
   h+='<div class="list">'+list.map(wCard).join('')+'</div>';
   h+='<p class="note">Not part of your weekly plan, so use them whenever you like. Open one to tick it off as you go, or add it to your plan.</p>';
@@ -1796,12 +2152,13 @@ function woDetail(w){
     +(w.src==='mine'?'<button class="btnp" data-act="wo-edit">Change it</button>':'<button class="btnp" data-act="wo-copy">Copy and change it</button>')
     +'<button class="btnp" data-act="wo-plan">Add to my plan</button>'+(w.src==='mine'?'<button class="btnp danger" data-act="wo-del">Delete</button>':'')+'</div>';
   if(state.woDel) h+='<p class="note">Delete <b>'+esc(w.n)+'</b>? Anything you logged stays in your history. <span class="btnrow" style="margin-top:8px"><button class="btnp danger sm" data-act="wo-del-yes">Delete</button><button class="btnp sm" data-act="wo-del-no">Keep it</button></span></p>';
+  if(w.f) h+=stPanel(w);
   h+='<h3>Today · tick off as you go</h3><div class="list">'+w.ex.map(function(e){return exRow(e,l,TODAY)}).join('')+'</div>';
   return h;
 }
 function addWorkoutToPlan(w){
   var k=newKey(), ex=w.ex.map(function(e){return clone(e)});
-  cfg.routines[k]={gym:{name:w.n,dur:w.d||'30–45 min',ex:ex},work:{name:w.n+' (at work)',dur:w.d||'30 min',ex:[]}};
+  cfg.routines[k]={gym:{name:w.n,dur:(w.f?stLabel(w.f)+' · ':'')+(w.d||'30–45 min'),ex:ex},work:{name:w.n+' (at work)',dur:w.d||'30 min',ex:[]}};
   saveCfg(); toast('Added to your plan. Put it on a day in Plan → Week.');
 }
 /* build your own */
@@ -1810,10 +2167,12 @@ function viewBuilder(){
   var h='<button class="linkbtn" data-act="wb-cancel">‹ Cancel</button><div><div class="eyebrow">Build your own</div><h1 class="title">'+(b.id?'Change workout':'New workout')+'</h1></div>';
   h+='<div class="panel"><div class="fields"><div class="field"><label for="wb-name">Name</label><input id="wb-name" data-wb="name" value="'+esc(b.name)+'" placeholder="e.g. Hotel room session"></div>'
     +'<div class="field"><label for="wb-d">How long</label><input id="wb-d" data-wb="d" value="'+esc(b.d)+'" placeholder="30 min"></div></div></div>';
+  h+=styleFields(b);
   h+='<h3>Your exercises <span class="ct">'+b.ex.length+'</span></h3>';
   h+=b.ex.length?'<div class="list">'+b.ex.map(function(x,i){return '<div class="edrow"><div class="top"><span class="ex-name">'+esc(x.n)+'</span><div class="tools">'
       +'<button data-act="wb-up" data-i="'+i+'" aria-label="Move up"'+(i===0?' disabled':'')+'>↑</button><button data-act="wb-down" data-i="'+i+'" aria-label="Move down"'+(i===b.ex.length-1?' disabled':'')+'>↓</button><button data-act="wb-del" data-i="'+i+'" aria-label="Remove">✕</button></div></div>'
-      +'<div class="field"><label for="wb-sr-'+i+'">Sets × reps</label><input id="wb-sr-'+i+'" data-wbx="sr" data-i="'+i+'" value="'+esc(x.sr)+'"></div></div>'}).join('')+'</div>'
+      +'<div class="field"><label for="wb-sr-'+i+'">Sets × reps</label><input id="wb-sr-'+i+'" data-wbx="sr" data-i="'+i+'" value="'+esc(x.sr)+'"></div>'
+      +(b.f?'<label class="check"><input type="checkbox" data-wbo="'+i+'"'+(x.o?' checked':'')+'> Warm-up or finisher, not in the timer</label>':'')+'</div>'}).join('')+'</div>'
     :'<p class="note">Nothing added yet. Pick exercises from the list below.</p>';
   h+='<div class="btnrow"><button class="btnp primary" data-act="wb-save">Save workout</button><button class="btnp" data-act="wb-cancel">Cancel</button></div><p class="sub" id="wb-msg" role="status"></p>';
   h+='<div class="panel"><h2>Add exercises</h2><div class="chips" role="group" aria-label="Exercise type">'+LIB_CATS.map(function(x){return '<button class="btnp sm" data-act="wb-cat" data-v="'+x[0]+'" aria-pressed="'+(c===x[0])+'">'+esc(x[1])+'</button>'}).join('')+'</div>'
@@ -1830,24 +2189,29 @@ function libRows(){
     return '<div class="librow"><div><div class="ex-name">'+esc(x.n)+'</div><div class="ex-cue">'+esc(x.sr)+(q?' · '+esc(wcatLabel(x.cat)):'')+'</div></div>'
       +'<button class="btnp sm'+(got?'':' primary')+'" data-act="wb-add" data-lib="'+esc(x.id.slice(2))+'"'+(got?' disabled':'')+'>'+(got?'Added':'+ Add')+'</button></div>' }).join('');
 }
-function startBuilder(src){ state.wb=src?{id:src.id||null,name:src.name||'',d:src.d||'',ex:src.ex.map(function(e){return clone(e)})}:{id:null,name:'',d:'',ex:[]}; state.wo=null; state.wbq=''; render(); window.scrollTo(0,0) }
+function startBuilder(src){ state.wb=src?{id:src.id||null,name:src.name||'',d:src.d||'',f:stNorm(src.f),ex:src.ex.map(function(e){return clone(e)})}:{id:null,name:'',d:'',f:null,ex:[]}; state.wo=null; state.wbq=''; render(); window.scrollTo(0,0) }
 function saveBuilder(){
   var b=state.wb, msg=document.getElementById('wb-msg');
   b.name=(b.name||'').trim(); b.ex=b.ex.filter(function(x){return x.n});
   if(!b.name){ if(msg) msg.textContent='Give your workout a name first.'; var n=document.getElementById('wb-name'); if(n) n.focus(); return }
   if(!b.ex.length){ if(msg) msg.textContent='Add at least one exercise from the list below.'; return }
-  var list=(cfg.myWorkouts||[]).slice(), id=b.id||('w'+Date.now().toString(36)), rec={id:id,name:b.name,d:(b.d||'').trim(),ex:b.ex};
+  var f=stNorm(b.f), secs=f?stSecs(f,stTimed(b.ex).length):0;
+  if(f&&!stTimed(b.ex).length){ if(msg) msg.textContent='Every exercise is set as a warm-up or finisher. Leave at least one in the timer.'; return }
+  if(!(b.d||'').trim()&&secs) b.d=Math.max(1,Math.round(secs/60))+' min';
+  var list=(cfg.myWorkouts||[]).slice(), id=b.id||('w'+Date.now().toString(36)), rec={id:id,name:b.name,d:(b.d||'').trim(),ex:b.ex}; if(f) rec.f=f;
+ 
   var i=list.map(function(w){return w.id}).indexOf(id); if(i>-1) list[i]=rec; else list.push(rec);
   cfg.myWorkouts=list; saveCfg(); state.wb=null; state.wtab='mine'; state.wo={src:'mine',id:id}; render(); window.scrollTo(0,0); toast('Workout saved');
 }
 function workoutClick(a,b){
+  if(styleClick(a,b)) return true;
   if(a==='wtab'){ state.wtab=b.dataset.v; render(); return true }
   if(a==='wcat'){ state.wcat=b.dataset.v; render(); return true }
   if(a==='wo-open'){ state.wo={src:b.dataset.src,id:b.dataset.id}; state.woDel=false; render(); window.scrollTo(0,0); return true }
   if(a==='wo-back'){ state.wo=null; state.woDel=false; render(); return true }
   var w=state.wo&&findWorkout(state.wo.src,state.wo.id);
   if(a==='wo-done'){ var k=b.dataset.k; if(xHas(TODAY,k)) xSet(TODAY,k,null); else xSet(TODAY,k,{k:k,n:b.dataset.n,c:b.dataset.c,m:+b.dataset.m||0}); render(); return true }
-  if(a==='wo-copy'&&w){ startBuilder({name:w.n+' (my version)',d:w.d,ex:w.ex}); return true }
+  if(a==='wo-copy'&&w){ startBuilder({name:w.n+' (my version)',d:w.d,f:w.f,ex:w.ex}); return true }
   if(a==='wo-edit'&&w){ var m=(cfg.myWorkouts||[]).filter(function(x){return x.id===w.id})[0]; if(m) startBuilder(m); return true }
   if(a==='wo-plan'&&w){ addWorkoutToPlan(w); return true }
   if(a==='wo-del'){ state.woDel=true; render(); return true }
@@ -1865,6 +2229,8 @@ function workoutClick(a,b){
 function workoutInput(el){
   var ds=el.dataset||{};
   if(ds.wb&&state.wb){ state.wb[ds.wb]=el.value; return true }
+  if(ds.st&&state.wb&&state.wb.f){ state.wb.f[ds.st]=el.value; var sl=document.getElementById('wb-stlen'); if(sl) sl.textContent=stLength(state.wb.f,stTimed(state.wb.ex).length); return true }
+  if(ds.wbo!==undefined&&state.wb){ var we=state.wb.ex[+ds.wbo]; if(el.checked) we.o=1; else delete we.o; var sm=document.getElementById('wb-stlen'); if(sm) sm.textContent=stLength(state.wb.f,stTimed(state.wb.ex).length); return true }
   if(ds.wbx&&state.wb){ state.wb.ex[+ds.i][ds.wbx]=el.value; return true }
   if(el.id==='wb-q'&&state.wb){ state.wbq=el.value; var box=document.getElementById('wb-lib'); if(box){ box.innerHTML=libRows(); addHow() } return true }
   return false;
@@ -1925,6 +2291,7 @@ function render(){
   var p=plan(sel), workMode=t==='today'&&p.weights&&modeOf(p,L(sel))==='work';
   app.className='app'+(workMode||(t==='plan'&&state.edit&&state.edit.side==='work')?' is-work':'');
   var tmr=tmGet(), pill=(tmr.start&&t!=='today')?'<button class="chip tpill" id="tm-pill" data-act="tm-open">⏱ '+clock(tmElapsed(tmr))+'</button>':'';
+  if(stRunning()&&!(t==='workouts'&&!state.wb&&!state.terms&&state.wo&&state.wo.id===stT.id&&state.wo.src===stT.src)) pill+='<button class="chip tpill" id="st-pill" data-act="st-open">⏱ '+esc(STYLEMAP[stT.f.t][1])+'</button>';
   app.innerHTML='<div class="topbar"><span class="brand">'+esc(cfg.name||'Gym Tracker')+'</span>'+pill+'<span class="sync" id="sync" role="status"></span></div>'+(t==='setup'||t==='plan'?'':musicBar())+body;
   addHow();
   document.getElementById('tabs').innerHTML=TABS.map(function(x){return '<a href="#'+x[0]+'"'+(x[0]===t?' aria-current="page"':'')+'>'+x[1]+'</a>'}).join('');
@@ -1943,7 +2310,7 @@ app.addEventListener('click',function(ev){
   unlockAudio();
   var b=ev.target.closest('[data-act]'); if(!b||b.disabled) return; var a=b.dataset.act, date=state.sel, e=state.edit;
   if(workoutClick(a,b)) return;
-  if(a==='chk'){date=b.dataset.date||date; var lg=W(date); lg.ex=lg.ex||{}; var s=lg.ex[b.dataset.id]=lg.ex[b.dataset.id]||{}; s.d=!s.d; touch(date); render(); if(s.d&&b.dataset.id.charAt(0)!=='r'&&cfg.autoRest!==false) restStart(restSecs())}
+  if(a==='chk'){date=b.dataset.date||date; var lg=W(date); lg.ex=lg.ex||{}; var s=lg.ex[b.dataset.id]=lg.ex[b.dataset.id]||{}; s.d=!s.d; touch(date); render(); if(s.d&&b.dataset.id.charAt(0)!=='r'&&cfg.autoRest!==false&&!styleOpen()) restStart(restSecs())}
   else if(a==='tm-start') tmStart();
   else if(a==='tm-pause') tmPause();
   else if(a==='tm-finish') tmFinish();
@@ -2023,6 +2390,8 @@ app.addEventListener('input',function(ev){
 app.addEventListener('change',function(ev){
   var el=ev.target; if(!el) return;
   if(el.id==='impfile'&&el.files&&el.files[0]) importFile(el.files[0]);
+  else if(el.id==='wo-style'){state.wstyle=el.value; state.wcat='all'; render()}
+  else if(el.id==='wb-style'){ if(state.wb) setStyle(el.value) }
   else if(el.dataset&&el.dataset.slot!==undefined){cfg.week[+el.dataset.slot]=el.value; saveCfg(); toast(wd(addDays(S(),+el.dataset.slot))+': '+slotLabel(el.value))}
   else if(el.id==='set-start'&&/^\d{4}-\d{2}-\d{2}$/.test(el.value)){cfg.start=el.value; saveCfg(); state.sel=clamp(state.sel); render(); toast('Start date changed')}
   else if(el.id==='set-autorest'){cfg.autoRest=el.checked; saveCfg()}
