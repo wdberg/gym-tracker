@@ -449,6 +449,8 @@ function saveCfg(){
   },600);
 }
 function typing(){var a=document.activeElement; return !!a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT')}
+// True while the screen holds text that is not saved until a button is pressed, which redrawing it would wipe.
+function editing(){return !!state.musicEdit||(state.tab==='plan'&&(!!state.edit||state.ptab==='cardio'))}
 
 /* ---------- cross-device sync with Supabase ---------- */
 var SB=null, sbUser=null, sbStatus='ok', lastSync=0, pulling=false;
@@ -1126,6 +1128,7 @@ function xProgress(x){
 
 /* ---------- timers: workout timer + rest timer ---------- */
 var TM_LS='gt-timer.v1', RS_LS='gt-rest.v1';
+var TM_MAX=12*3600000; // longer than this means it was forgotten, not a workout
 function lsJ(k){try{return JSON.parse(localStorage.getItem(k)||'null')||{}}catch(e){return {}}}
 function lsS(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function tmGet(){return lsJ(TM_LS)}
@@ -1139,6 +1142,7 @@ function tmReset(){lsS(TM_LS,{}); wakeOff(); render()}
 function tmFinish(){
   var t=tmGet(), ms=tmElapsed(t), d=t.date||state.sel;
   if(ms<1000){tmReset(); return}
+  if(ms>TM_MAX){state.sel=clamp(d); tmReset(); toast('The timer was left on for '+Math.round(ms/3600000)+' hours, so no time was logged. Type the minutes below.',6000); return}
   var l=W(d); l.minutes=String(Math.max(1,Math.round(ms/60000))); touch(d);
   lsS(TM_LS,{}); wakeOff(); restStop(); render(); toast('Logged '+l.minutes+' min on '+dShort(d));
 }
@@ -1162,6 +1166,7 @@ function restStop(){rest={}; restSave(); restTick(true)}
 function restTick(force){
   var bar=document.getElementById('restbar'); if(!bar) return;
   var now=Date.now(), mode='';
+  if(rest.end&&now-rest.end>60000){ rest={}; restSave() } // it ended while the app was closed, too long ago to announce
   if(rest.end&&rest.end<=now){ rest={doneAt:now}; restSave(); restAlert() }
   if(rest.end) mode='run'; else if(rest.doneAt&&now-rest.doneAt<5000) mode='done';
   if(!mode){ if(!bar.hidden){bar.hidden=true; bar.dataset.mode=''; document.body.classList.remove('resting')} return }
@@ -1175,7 +1180,7 @@ function restTick(force){
   if(mode==='run'&&countdownOn()){var left=Math.ceil((rest.end-now)/1000); if(left>=1&&left<=3&&rest.spoken!==left){rest.spoken=left; speak(String(left))}}
 }
 var actx=null;
-function unlockAudio(){unlockSpeech(); try{ if(!actx){var C=window.AudioContext||window.webkitAudioContext; if(C) actx=new C()} if(actx&&actx.state==='suspended') actx.resume() }catch(e){}}
+function unlockAudio(){unlockSpeech(); try{ if(!actx){var C=window.AudioContext||window.webkitAudioContext; if(C) actx=new C()} if(actx&&actx.state!=='running') actx.resume().catch(function(){}) }catch(e){}} // iPhones also use 'interrupted', after a call or a lock
 // Timer sounds, synthesised so they work offline. Each is a list of tones.
 var SOUNDS=[['beep','Beep'],['chime','Chime'],['bell','Bell'],['boxing','Boxing bell'],['whistle','Whistle'],['buzzer','Buzzer'],['off','Off']];
 function soundType(){ if(cfg.soundType) return cfg.soundType; return cfg.sound===false?'off':'beep' }
@@ -1237,7 +1242,17 @@ function restAlert(){ playSound(); try{ if(navigator.vibrate) navigator.vibrate(
 var wl=null;
 function wakeOn(){try{ if(navigator.wakeLock&&!wl) navigator.wakeLock.request('screen').then(function(x){wl=x; x.addEventListener('release',function(){wl=null})},function(){}) }catch(e){}}
 function wakeOff(){try{ if(wl) wl.release() }catch(e){} wl=null}
-document.addEventListener('visibilitychange',function(){ if(!document.hidden){ if(tmGet().start) wakeOn(); restTick(true) } });
+document.addEventListener('visibilitychange',function(){ if(!document.hidden){ newDay(); if(tmGet().start) wakeOn(); restTick(true) } });
+// A home-screen app can stay open for days, so follow the calendar. A session in progress at midnight stays on the day
+// it started: wait until the app has not been touched for half an hour, and keep showing the day of a running timer.
+var lastUse=0;
+['pointerdown','keydown','input'].forEach(function(t){document.addEventListener(t,function(){lastUse=Date.now()},true)});
+function newDay(){
+  var t=fmt(new Date()), was=clamp(TODAY), tm=tmGet(); if(t===TODAY||Date.now()-lastUse<1800000) return;
+  TODAY=t; if(state.sel===was&&!(tmActive(tm)&&tm.date===was&&tmElapsed(tm)<TM_MAX)) state.sel=clamp(t);
+  if(!editing()) render();
+}
+setInterval(newDay,30000);
 setInterval(function(){
   var ms=tmElapsed(), c=document.getElementById('tm-clock'); if(c) c.textContent=clock(ms);
   var pl=document.getElementById('tm-pill'); if(pl) pl.textContent='⏱ '+clock(ms);
@@ -1788,7 +1803,7 @@ function render(){
   setSync();
 }
 var toastT=null;
-function toast(msg){var el=document.getElementById('toast'); el.textContent=msg; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(function(){el.hidden=true},2200)}
+function toast(msg,ms){var el=document.getElementById('toast'); el.textContent=msg; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(function(){el.hidden=true},ms||2200)}
 function go(tab){ if(location.hash==='#'+tab){state.tab=tab;render()} else location.hash=tab }
 function route(){var h=location.hash.slice(1); if(h==='k14'){h='workouts'; state.wtab='k14'; state.wo=null; state.wb=null} state.tab=TAB_IDS.indexOf(h)>-1?h:'today'; render(); window.scrollTo(0,0)}
 function newId(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
