@@ -341,7 +341,7 @@ function exList(a){
 }
 function session(s,name){return Object.assign({},s,{name:txt(s.name,name),dur:txt(s.dur),ex:exList(s.ex)})}
 function normalize(c){
-  var o=clone(DEFAULT); if(!isObj(c)) return o;
+  var o=clone(DEFAULT); if(!isObj(c)) c={};
   ['name','start','weeks','week','routines','cardio','recovery','focus','theme','preset','mode','u','music','rest','autoRest','sound','soundType','volume','countdown','voice','myWorkouts'].forEach(function(k){ if(c[k]!==undefined) o[k]=c[k] });
   if(!/^\d{4}-\d{2}-\d{2}$/.test(o.start)||fmt(parse(o.start))!==o.start) o.start=DEFAULT.start;
   o.weeks=Math.min(12,Math.max(2,parseInt(o.weeks,10)||12));
@@ -500,6 +500,8 @@ function mergeCfg(rd){
   var rem=normalize(rd.plan), rk=isObj(rd.k14)?rd.k14:{}, lk=k14get(), j=base.join, got; rem.u=+rd.u||0;
   // After signing in the account's plan wins over the one on the device, unless it is still the untouched default (u=1).
   got=j&&(rem.u>1||!(cfg.u>1))?[rem,false]:settle(base.plan,cfg,rem,PLAN);
+  var mine=j==='new'&&got[0]===rem?cfg.myWorkouts.filter(function(w){return !rem.myWorkouts.some(function(v){return v.id===w.id})}):[]; // workouts built here before signing in
+  if(mine.length) got=[Object.assign({},rem,{myWorkouts:rem.myWorkouts.concat(mine),u:Math.max(rem.u,cfg.u||0)+1}),true];
   if(got[0]!==cfg){cfg=normalize(got[0]); try{localStorage.setItem(CFG_LS,JSON.stringify(cfg))}catch(e){} applyTheme(); state.sel=clamp(state.sel); news=true}
   base.plan=clone(rem); if(!got[1]) cfgSaved=cfgVer;
   var gk=j==='switch'?[rk,false]:settle(j?{}:base.k14,lk,rk,K14S);
@@ -507,9 +509,9 @@ function mergeCfg(rd){
   base.k14=clone(rk);
   return got[1]||gk[1];
 }
-function sbDone(){
+function sbDone(pulled){
   persistLocal(); lsS(BASE_LS,base); lastSync=Date.now(); sbMark('ok');
-  if((news||state.tab==='setup')&&!typing()&&!editing()){news=false; render()}
+  if((news||(pulled===true&&state.tab==='setup'))&&!typing()&&!editing()){news=false; render()}
 }
 // Saving reads the cloud copy first (unless a pull just did), so a change made elsewhere is merged and not overwritten.
 function pushLog(date,checked){
@@ -547,7 +549,7 @@ function pull(){
     Object.keys(Object.assign({},state.logs,remote)).forEach(function(d){
       if(mergeDay(d,remote[d])){ver[d]=(ver[d]||0)+1; dirty[d]=true; pushLog(d,true)} });
     if(mergeCfg(sr.data&&sr.data.data)) pushCfg(true);
-    delete base.join; base.all=true; sbDone();
+    delete base.join; base.all=true; sbDone(true);
   }).catch(function(){sbMark('error')}).then(function(){pulling=false; if(sbUser&&sbUser.id!==uid) pull()});
 }
 function sbSetUser(u){ // true if this signed in or out
