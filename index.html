@@ -242,7 +242,7 @@ nav.tabs a[aria-current="page"]{color:var(--ink); background:var(--surface2); bo
 <script>
 (function(){
 'use strict';
-var APP_VERSION='2.9.0';
+var APP_VERSION='2.10.0';
 
 /* ---------- dates ---------- */
 function pad(n){return String(n).padStart(2,'0')}
@@ -1191,7 +1191,7 @@ function timersSetup(){
 
 /* ---------- workouts: exercise library, ready-made workouts, build your own ---------- */
 // Each exercise: [id, name, default sets x reps, coaching cue, 1 = no weight to log]
-var LIB_CATS=[['kb','Kettlebell'],['cal','Calisthenics'],['gym','Gym lifting'],['mob','Mobility & stretching'],['run','Running & walking'],['cyc','Cycling'],['swim','Swimming']];
+var LIB_CATS=[['kb','Kettlebell'],['cal','Calisthenics'],['gym','Gym lifting'],['mob','Mobility & stretching'],['run','Running & walking'],['cyc','Cycling'],['swim','Swimming'],['hike','Hiking']];
 var LIB={
  kb:[
   ['kb-swing','Two-hand kettlebell swing','4 × 15','Hinge, not squat. Snap the hips; the bell floats to chest height.'],
@@ -1333,7 +1333,20 @@ var LIB={
   ['swim-breast','Breaststroke','4 × 50 m','Pull, breathe, kick, glide. Keep the glide.',1],
   ['swim-back','Backstroke','4 × 50 m','Ears in the water, hips high, straight-arm recovery.',1],
   ['swim-aquajog','Aqua jogging','20 min','Run in the deep end; good for sore legs.',1],
-  ['swim-tread','Treading water','4 × 1 min','Calm, steady kick and sculling hands.',1]]
+  ['swim-tread','Treading water','4 × 1 min','Calm, steady kick and sculling hands.',1]],
+ hike:[
+  ['hike-trail','Trail hike','60–120 min','Steady pace on dirt paths. Water, snack and a phone.',1],
+  ['hike-hills','Hill hike','2–3 hours with 300–600 m of climbing','Slow and steady up the climbs; you should still be able to talk.',1],
+  ['hike-pack','Hike with a loaded pack','2–3 hours, 8–12 kg','Pack the weight close to your back, hip belt doing the work.',1],
+  ['hike-pace','Steady trek pace','60 min','A pace you could hold all day. Short breaks, eat little and often.',1],
+  ['hike-steep','Steep climb repeats','5 × 5 min uphill','Short steps, steady breathing; walk down to recover.',1],
+  ['hike-downhill','Downhill control','20–30 min of descending','Short steps, soft knees, lean slightly forward. Poles help.',1],
+  ['hike-poles','Trekking pole practice','20 min','Plant opposite pole to foot; shorten them uphill, lengthen downhill.',1],
+  ['hike-stepups','Step-ups with a pack','3 × 12 each leg','Whole foot on a sturdy step or bench, drive up through the heel.'],
+  ['hike-stairs','Stair intervals with a pack','10 × 2 flights','Steady up, careful down. Builds climbing legs for the trek.',1],
+  ['hike-rough','Rough-ground walk','30 min','Grass, sand or rocky ground for stronger ankles.',1],
+  ['hike-balance','Single-leg balance','2 × 30 s each foot','Eyes on a point; try it with eyes closed once it is easy.',1],
+  ['hike-b2b','Back-to-back hike days','2 days, 2–4 hours each','The best rehearsal for a multi-day trek: walk on tired legs.',1]]
 };
 var LIBMAP={}; LIB_CATS.forEach(function(c){ LIB[c[0]].forEach(function(x){ LIBMAP[x[0]]={id:'L:'+x[0],n:x[1],sr:x[2],cue:x[3],nw:!!x[4],cat:c[0]} }) });
 function libEx(id,sr){ var x=LIBMAP[id]; return x?{id:x.id,n:x.n,sr:sr||x.sr,cue:x.cue,nw:x.nw}:null }
@@ -1374,9 +1387,15 @@ var READY=[
  {id:'swim-technique',cat:'swim',n:'Technique session',d:'35 min',e:'A pool, kickboard, pull buoy',i:'Smoother strokes make every swim easier. Go slowly and tidily.',x:[['swim-warm','200 m'],['swim-drills','6 × 25 m'],['swim-kick','4 × 50 m'],['swim-pull','4 × 50 m'],['swim-cool','100 m']]},
  {id:'swim-endurance',cat:'swim',n:'Endurance swim',d:'40 min',e:'A pool, goggles',i:'One long steady swim. Change strokes whenever you need a break.',x:[['swim-warm','200 m'],['swim-continuous','25 min'],['swim-cool','100 m']]},
  {id:'swim-intervals',cat:'swim',n:'Swim intervals',d:'35 min',e:'A pool, goggles',i:'Hold the same pace on every 50; if it slows, rest a little longer.',x:[['swim-warm','200 m'],['swim-intervals','8 × 50 m, 20 s rest'],['swim-back','4 × 50 m'],['swim-cool','100 m']]},
- {id:'swim-recovery',cat:'swim',n:'Pool recovery',d:'30 min',e:'A pool with a deep end',i:'For sore legs after a long walk or run. Everything easy.',x:[['swim-aquajog','15 min'],['swim-continuous','10 min easy'],['swim-tread','2 × 1 min']]}
+ {id:'swim-recovery',cat:'swim',n:'Pool recovery',d:'30 min',e:'A pool with a deep end',i:'For sore legs after a long walk or run. Everything easy.',x:[['swim-aquajog','15 min'],['swim-continuous','10 min easy'],['swim-tread','2 × 1 min']]},
+ {id:'hike-begin',cat:'hike',n:'Beginner trail hike',d:'90 min',e:'Walking shoes or boots, water, snack',i:'Your first longer hikes. Pick a marked trail, keep a steady pace and stop for a drink every 30 minutes.',x:[['run-warmwalk','10 min'],['hike-trail','70 min'],['mob-calf','45 s each side'],['mob-hamstring','45 s each side']]},
+ {id:'hike-hills',cat:'hike',n:'Hill hike',d:'2.5 hours',e:'Boots, poles if you have them, water and food',i:'Builds the climbing legs and lungs for trek days. Go slowly on the steep parts.',x:[['run-warmwalk','10 min'],['hike-hills','2 hours with 300–600 m of climbing'],['hike-downhill','20 min of descending'],['mob-hipflexor','45 s each side'],['mob-quad','45 s each side']]},
+ {id:'hike-pack',cat:'hike',n:'Pack conditioning hike',d:'3 hours',e:'Boots, a pack with 8–12 kg, poles',i:'Gets your shoulders, hips and feet used to carrying weight for hours. Add 1–2 kg every couple of weeks.',x:[['hike-pack','2.5 hours, 8–12 kg'],['hike-poles','on the climbs and descents'],['mob-child','60 s'],['mob-calf','45 s each side']]},
+ {id:'hike-stairs',cat:'hike',n:'Stairs and step-ups',d:'45 min',e:'Stairs or a sturdy step, a pack with 5–10 kg',i:'Hiking fitness when you cannot get to the hills, such as on a work swing.',x:[['run-warmwalk','5 min'],['hike-stairs','10 × 2 flights'],['hike-stepups','3 × 12 each leg'],['hike-balance','2 × 30 s each foot'],['mob-calf','45 s each side']]},
+ {id:'hike-trekprep',cat:'hike',n:'Trek rehearsal weekend',d:'2 days',e:'Full trek gear',i:'Two days in a row on trails, the second on tired legs, with the gear you will carry on the trek. Do it 3–4 weeks before you go.',x:[['hike-b2b','2 days, 3–4 hours each'],['hike-pace','keep it all day'],['hike-downhill','on every descent'],['mob-pigeon','60 s each side each evening']]}
 ];
 var WCATS=LIB_CATS.concat([['quick','Quick sessions'],['yoga','Yoga']]);
+function durMins(d){ d=String(d||''); var h=d.match(/(\d+(?:\.\d+)?)\s*(?:h\b|hour)/i); if(h) return Math.round(parseFloat(h[1])*60); if(/day/i.test(d)) return 0; return parseInt(d,10)||0 }
 function wcatLabel(c){ var x=WCATS.filter(function(y){return y[0]===c})[0]; return x?x[1]:'My workout' }
 function slugify(t){ return String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') }
 // Every workout in one shape: {src, id, cat, n, d, e, i, ex:[{id,n,sr,cue,nw}], key, c}
@@ -1417,7 +1436,7 @@ function viewWorkouts(){
   return h;
 }
 function woDetail(w){
-  var l=L(TODAY), on=xHas(TODAY,w.key), mins=parseInt(w.d,10)||0;
+  var l=L(TODAY), on=xHas(TODAY,w.key), mins=durMins(w.d);
   var h='<button class="linkbtn" data-act="wo-back">‹ All workouts</button>';
   h+='<div><div class="eyebrow">'+esc(w.c)+(w.d?' · '+esc(w.d):'')+'</div><h1 class="title">'+esc(w.n)+'</h1>'+(w.e?'<p class="sub"><b>Needs:</b> '+esc(w.e)+'</p>':'')+'</div>';
   if(w.i) h+='<p class="note">'+esc(w.i)+'</p>';
