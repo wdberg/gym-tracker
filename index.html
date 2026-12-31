@@ -212,6 +212,8 @@ body.resting .app{padding-bottom:170px}
 .hsv .bod,.hsv .leg{stroke:var(--ink)} .hsv .arm{stroke:var(--accent,#D1400E)} .hsv .far{stroke:var(--muted)}
 .hsv .hd{fill:none; stroke:var(--ink); stroke-width:3} .hsv .hp{fill:var(--line)} .hsv .kb{fill:var(--ink)}
 .hsv .hb{stroke:var(--ink); stroke-width:3; stroke-linecap:round} .hsv .fl{stroke:var(--line); stroke-width:2} .hsv .fn{font:700 11px system-ui; fill:var(--muted)}
+.hsv .pl{stroke:var(--muted); stroke-width:2; stroke-linecap:round}
+.heff{display:block; width:100%; max-width:380px; margin:0 auto} .heff text{font:600 10px system-ui; fill:var(--muted)} .heff .efb{fill:var(--accent)} .heff .gr{stroke:var(--line); stroke-width:1} .heff .ax{stroke:var(--muted); stroke-width:1}
 .how ol{margin:10px 0 6px; padding-left:20px; font-size:15px; line-height:1.4}
 .how .tip{font-size:14px; color:var(--muted); margin:6px 0}
 .how .vid{display:inline-block; margin-top:4px; font-weight:600; color:var(--accent,#D1400E)}
@@ -243,7 +245,7 @@ nav.tabs a[aria-current="page"]{color:var(--ink); background:var(--surface2); bo
 <script>
 (function(){
 'use strict';
-var APP_VERSION='2.15.0';
+var APP_VERSION='2.16.0';
 
 /* ---------- dates ---------- */
 function pad(n){return String(n).padStart(2,'0')}
@@ -893,8 +895,13 @@ function hf(p){
 function hframe(p,ox,idx,mode){
   var o=hf(p), pts=[o.hip,o.sh,o.head,o.el,o.wr,o.kn,o.an]; ['toe','el2','wr2','kn2','an2','toe2'].forEach(function(k){if(o[k])pts.push(o[k])});
   var rs=(p.rects||[]); rs.forEach(function(r){pts.push([r[0],r[1]],[r[0]+r[2],r[1]+r[3]])});
+  (p.lns||[]).forEach(function(l){pts.push([l[0],l[1]],[l[2],l[3]])});
   var minX=1e9,maxX=-1e9,maxY=-1e9; pts.forEach(function(q){if(q[0]<minX)minX=q[0]; if(q[0]>maxX)maxX=q[0]; if(q[1]>maxY)maxY=q[1]});
-  var FLOOR=92, dx=ox+50-(minX+maxX)/2, dy=mode==='wrist'?(40-o.wr[1]):(FLOOR-maxY);
+  var FLOOR=92, dx=ox+50-(minX+maxX)/2, dy=mode==='wrist'?(40-o.wr[1]):(FLOOR-maxY-(p.air||0));
+  // sl: slope of the ground in degrees, uphill to the right. The ground passes under the back foot, or the front foot when ct is set.
+  var g1=FLOOR+2, g2=FLOOR+2;
+  if(p.sl){ var ct=p.ct?(o.toe||o.an):(o.toe2||o.an2||o.an), k=Math.tan(p.sl*Math.PI/180), cx=ct[0]+dx-ox;
+    var y0=ct[1]+2; g1=y0+(cx-4)*k; g2=y0-(96-cx)*k; dy=FLOOR+2-Math.max(g1,g2); g1+=dy; g2+=dy }
   function P(q){return (q[0]+dx).toFixed(1)+','+(q[1]+dy).toFixed(1)}
   function L(a,b,c){return '<polyline class="'+c+'" points="'+P(a)+' '+P(b)+'"/>'}
   function L3(a,b,c,k){return '<polyline class="'+k+'" points="'+P(a)+' '+P(b)+' '+P(c)+'"/>'}
@@ -907,7 +914,8 @@ function hframe(p,ox,idx,mode){
   s+=L3(o.sh,o.el,o.wr,'arm');
   if(p.bar){var by=(o.wr[1]+dy-1).toFixed(1); s+='<line class="hb" x1="'+(o.wr[0]+dx-16).toFixed(1)+'" y1="'+by+'" x2="'+(o.wr[0]+dx+16).toFixed(1)+'" y2="'+by+'"/>'}
   if(p.kb){s+='<circle class="kb" cx="'+(o.wr[0]+dx).toFixed(1)+'" cy="'+(o.wr[1]+dy+4).toFixed(1)+'" r="5"/>'}
-  if(mode!=='wrist') s+='<line class="fl" x1="'+(ox+4)+'" y1="'+(FLOOR+2)+'" x2="'+(ox+96)+'" y2="'+(FLOOR+2)+'"/>';
+  if(mode!=='wrist') s+='<line class="fl" x1="'+(ox+4)+'" y1="'+g1.toFixed(1)+'" x2="'+(ox+96)+'" y2="'+g2.toFixed(1)+'"/>';
+  (p.lns||[]).forEach(function(l){s+='<line class="pl" x1="'+(l[0]+dx).toFixed(1)+'" y1="'+(l[1]+dy).toFixed(1)+'" x2="'+(l[2]+dx).toFixed(1)+'" y2="'+(l[3]+dy).toFixed(1)+'"/>'});
   s+='<text class="fn" x="'+(ox+4)+'" y="12">'+idx+'</text>';
   return s;
 }
@@ -916,7 +924,68 @@ function hfigure(poses,mode){
   poses.forEach(function(p,i){s+=hframe(JSON.parse(JSON.stringify(p)),i*110,n>1?(i+1):'',mode)});
   return s+'</svg>';
 }
+// How hard each part of a session is: [minutes, effort 1-5]
+function heffort(ef){
+  var X0=34, X1=296, Y0=78, H=62, tot=0, x=X0, s='', say=[];
+  ef.forEach(function(e){tot+=e[0]});
+  function nm(v){return v<2?'very easy':v<3?'easy':v<4?'steady':v<5?'comfortably hard':'hard'}
+  [2,5].forEach(function(v){var y=Y0-v/5*H; s+='<line class="gr" x1="'+X0+'" y1="'+y.toFixed(1)+'" x2="'+X1+'" y2="'+y.toFixed(1)+'"/><text x="'+(X0-5)+'" y="'+(y+3.5).toFixed(1)+'" text-anchor="end">'+(v===2?'Easy':'Hard')+'</text>'});
+  ef.forEach(function(e){var w=e[0]/tot*(X1-X0), h=e[1]/5*H;
+    s+='<rect class="efb" x="'+(x+1).toFixed(1)+'" y="'+(Y0-h).toFixed(1)+'" width="'+Math.max(1,w-2).toFixed(1)+'" height="'+h.toFixed(1)+'" rx="1.5"/>';
+    say.push(e[0]+' min '+nm(e[1])); x+=w});
+  s+='<line class="ax" x1="'+X0+'" y1="'+Y0+'" x2="'+X1+'" y2="'+Y0+'"/><text x="'+X0+'" y="92">0</text><text x="'+X1+'" y="92" text-anchor="end">'+Math.round(tot)+' min</text>';
+  return '<svg class="heff" viewBox="0 0 300 96" role="img" aria-label="Effort over time: '+say.join(', ')+'">'+s+'</svg><p class="tip" style="margin-top:0">Effort over time</p>';
+}
+// Running and walking positions shared by several guides
+var RUN1={t:-83,th:32,sh:104,ft:5,th2:118,sh2:150,ft2:68,ua:128,fa:38,ua2:52,fa2:-28},
+    RUN2={t:-84,th:78,sh:104,ft:0,th2:78,sh2:188,ft2:null,ua:102,fa:12,ua2:112,fa2:20},
+    WALK1={t:-88,th:70,sh:76,ft:-15,th2:112,sh2:118,ft2:45,ua:110,fa:82,ua2:66,fa2:42},
+    AMARCH={t:-90,th:0,sh:92,ft:-8,th2:90,sh2:90,ft2:0,ua:125,fa:40,ua2:50,fa2:-40};
 var HOW=[
+ {k:'longrun',re:/long (easy )?run/,n:'Long run',p:[RUN1],s:['Start slower than you think you need to and stay at a pace where you can talk in full sentences.','Add distance a little at a time from week to week.','Take water if you will be out for over an hour, or sooner when it is hot.','Finish feeling as though you could have gone a bit further.'],tip:'If you cannot hold a conversation, slow down or walk for a minute.'},
+ {k:'warmjog',re:/warm-up jog|cool-down jog/,n:'Warm-up and cool-down jog',p:[RUN1],s:['Warming up: begin at a shuffle and let the pace come up by itself.','Add a few leg swings or drills before anything fast.','Cooling down: slow to an easy jog, then a walk.','Stop once your breathing has settled.'],tip:'Do not skip the warm-up before hills, intervals or a tempo run.'},
+ {k:'recoveryjog',re:/recovery jog/,n:'Recovery jog',p:[RUN1],s:['Go the day after a hard run or a long walk.','Keep it short and noticeably slower than your easy pace.','Stay on flat, soft ground if you can.','Walk whenever you like.'],tip:'If you are sore or worn out after a shift, a walk or a day off does the same job.'},
+ {k:'treadrun',re:/treadmill run/,n:'Treadmill run',p:[RUN1],s:['Clip on the safety cord and start the belt at a walk.','Build up to an easy running pace.','Set a 1% incline if you want it to feel closer to running outside.','Slow to a walk for a few minutes before you step off.'],tip:'Look ahead, not down at the belt, and run in the middle of it.'},
+ {k:'easyrun',re:/easy run/,n:'Easy run',p:[RUN1,RUN2],s:['Run tall, leaning slightly forward from the ankles, not the waist.','Land with your foot under your body, not far out in front.','Keep your elbows bent, hands relaxed and shoulders loose.','Hold a pace where you can talk in full sentences.'],tip:'Most of your running should feel this easy.'},
+ {k:'runwalk',re:/run\/walk/,n:'Run/walk intervals',ef:[[1,3],[2,1.5],[1,3],[2,1.5],[1,3],[2,1.5],[1,3],[2,1.5],[1,3],[2,1.5],[1,3],[2,1.5]],s:['Warm up with a five-minute walk.','Run gently for one minute.','Walk briskly for two minutes and repeat.','Each week or two, run a little longer or walk a little less.'],tip:'Take the walk breaks from the start, before you feel you need them.'},
+ {k:'strides',re:/^strides/,n:'Strides',p:[{t:-81,th:12,sh:98,th2:128,sh2:148,ft2:65,ua:140,fa:45,ua2:40,fa2:-45}],s:['Finish an easy run or a good warm-up first.','Over 20 seconds, speed up smoothly to a quick but relaxed pace.','Hold it for a few seconds, then ease off.','Walk back until you are fully recovered.'],tip:'Quick and smooth, not a sprint. If your face is tense, ease off.'},
+ {k:'rundrills',re:/running drills/,n:'Running drills',p:[AMARCH],s:['Warm up for five to ten minutes first.','Do A-skips for 20 metres and walk back.','Do high knees, then butt kicks, the same way.','Go through the set twice.'],tip:'Slow and neat beats fast and messy. Each drill also has its own guide.'},
+ {k:'temporun',re:/tempo run/,n:'Tempo run',ef:[[10,2],[20,4],[10,2]],s:['Jog easily for ten minutes.','Lift the pace to comfortably hard: you can say a few words but not chat.','Hold that effort evenly for 15 to 20 minutes.','Jog easily for ten minutes to finish.'],tip:'It should not feel like a race. If you fade in the last five minutes, start slower next time.'},
+ {k:'progression',re:/progression run/,n:'Progression run',ef:[[10,2],[10,3],[10,4]],s:['Split the run into three equal parts.','Run the first part easy.','Run the second part at a steady pace.','Finish the last part comfortably hard, then walk to cool down.'],tip:'Hold back early: each part should be a small step up.'},
+ {k:'cruise',re:/cruise interval/,n:'Cruise intervals',ef:[[10,2],[8,4],[2,2],[8,4],[2,2],[8,4],[10,2]],s:['Jog easily for ten minutes.','Run eight minutes at tempo effort, comfortably hard.','Jog for two minutes.','Do three rounds, then jog to cool down.'],tip:'Same effort as a tempo run, broken into pieces so it is easier to hold.'},
+ {k:'runint',re:/long intervals|short repeats|track repeats/,n:'Running intervals',ef:[[10,2],[3,5],[2,1.5],[3,5],[2,1.5],[3,5],[2,1.5],[3,5],[2,1.5],[3,5],[2,1.5],[8,2]],s:['Warm up for ten minutes and add a few strides.','Run each fast part hard but under control.','Jog or walk between them until your breathing settles.','Aim for the last one to be as quick as the first, then cool down.'],tip:'Get a base of easy running first, and leave a day or two before the next hard session. The chart shows five lots of three minutes.'},
+ {k:'fartlek',re:/fartlek/,n:'Fartlek',ef:[[5,2],[1,4],[2,2],[.5,5],[2,2],[1,4],[3,2],[.5,5],[1.5,2],[1,4],[2.5,2]],s:['Warm up with a few minutes of easy running.','Pick a landmark and run faster until you reach it.','Jog until you feel ready again.','Mix up the length and speed as you like.'],tip:'Keep jogging between the surges. The chart is only an example; there is no set pattern.'},
+ {k:'hillsprint',re:/hill sprint/,n:'Short hill sprints',p:[{t:-72,th:0,sh:95,th2:128,sh2:140,ft2:60,ua:145,fa:55,ua2:35,fa2:-50,sl:12}],s:['Warm up well, for at least ten minutes.','Sprint up a steep hill for about ten seconds.','Drive your arms and push the ground away behind you.','Walk back down and rest until you are fresh.'],tip:'Start with two or three. These are hard on calves and Achilles tendons, so build up over several weeks.'},
+ {k:'hillrepeat',re:/hill repeats/,n:'Hill repeats',p:[{t:-76,th:18,sh:98,th2:118,sh2:140,ft2:60,ua:130,fa:40,ua2:50,fa2:-30,sl:10}],s:['Warm up for ten minutes on the flat.','Run up a steady hill for about a minute at a strong effort.','Take short, quick steps and look up the hill, not at your feet.','Walk or jog down to recover, then repeat.'],tip:'Lean from the ankles, not the waist. Go by effort, not pace.'},
+ {k:'rollinghills',re:/rolling hills/,n:'Rolling hills run',p:[{t:-76,th:18,sh:98,th2:118,sh2:140,ft2:60,ua:130,fa:40,ua2:50,fa2:-30,sl:7}],s:['Choose a route with gentle ups and downs.','Shorten your steps going up and keep the effort the same.','Let yourself roll down without braking hard.','Stay easy overall.'],tip:'Expect to be slower uphill; keep your breathing steady, not your speed.'},
+ {k:'downhillrun',re:/downhill run/,n:'Downhill running practice',p:[{t:-86,th:62,sh:92,ft:8,th2:92,sh2:165,ft2:null,ua:120,fa:40,ua2:55,fa2:-10,sl:-9,ct:1}],s:['Find a gentle, even downhill and warm up first.','Take quick, short steps with soft knees.','Keep your body in line with the slope and avoid leaning back.','Walk back up and repeat.'],tip:'Downhill running can leave your thighs sore for days, so start with three or four.'},
+ {k:'trailrun',re:/trail run/,n:'Trail run',p:[RUN1],s:['Go slower than on the road and lift your feet.','Look a few steps ahead to pick your line.','Shorten your steps on rough or steep ground.','Walk the steep climbs; everyone does.'],tip:'Tell someone your route and take water and a phone.'},
+ {k:'timetrial',re:/time trial/,n:'5 km time trial',p:[RUN1],s:['Warm up for ten minutes and add two or three strides.','Start a little slower than you want to.','Settle into an even, hard pace.','Push the last kilometre, note your time and walk to cool down.'],tip:'Once a month is plenty. A free parkrun is a good way to do it.'},
+ {k:'shuttle',re:/shuttle run/,n:'Shuttle runs',p:null,s:['Put two markers 10 metres apart.','Run between them, touching the ground or the line at each end.','Do five lengths, then rest for one to two minutes.','Repeat for six rounds.'],tip:'Bend your knees and lower your hips before you turn, so you do not twist on a straight leg.'},
+ {k:'sandrun',re:/soft-sand/,n:'Soft-sand run or walk',p:[RUN1],s:['Start on firm, flat sand near the water.','Move onto the soft sand for a few minutes at a time.','Take short steps and keep the effort easy.','Go back to firm sand whenever your calves tire.'],tip:'Build up slowly. Soft sand is much harder on calves and Achilles tendons than a path.'},
+ {k:'warmwalk',re:/warm-up walk|cool-down walk/,n:'Warm-up and cool-down walk',p:[WALK1],s:['Warming up: stroll for a minute, then build to a brisk pace.','Swing your arms and loosen your shoulders.','Cooling down: ease the pace over a few minutes.','Finish when your breathing is back to normal.'],tip:'A good time to notice any niggles before you go harder.'},
+ {k:'intervalwalk',re:/interval walking/,n:'Interval walking (3 and 3)',ef:[[3,4],[3,1.5],[3,4],[3,1.5],[3,4],[3,1.5],[3,4],[3,1.5],[3,4],[3,1.5]],s:['Warm up with five minutes of easy walking.','Walk fast for three minutes: you should only manage a few words at a time.','Walk easily for three minutes.','Do five rounds, about 30 minutes, then cool down.'],tip:'If three fast minutes is too long, start with one and build up. Also known as Japanese walking.'},
+ {k:'inclinewalk',re:/incline treadmill walk|12-3-30/,n:'Incline treadmill walk',p:[Object.assign({},WALK1,{t:-84,th:60,sh:86,ft:-7,sl:7})],s:['Walk on the flat for five minutes to warm up.','Raise the incline in steps, starting around 5%.','Stand tall, take shorter steps and let go of the rails.','Lower the incline for the last few minutes.'],tip:'12-3-30 means 12% incline, 3 mph (4.8 km/h), 30 minutes. Build up to it over a few weeks.'},
+ {k:'nordicwalk',re:/nordic walk/,n:'Nordic walking',p:[{t:-84,th:70,sh:76,ft:-15,th2:112,sh2:118,ft2:45,ua:60,fa:20,ua2:115,fa2:100,lns:[[19,-9,3,36],[-8,0,-25,36]]}],s:['Hold the poles with the straps snug and let them angle back behind you.','Swing the opposite arm and leg together, as in normal walking.','Plant the pole level with your back foot and push.','Open your hand as it passes your hip.'],tip:'Use rubber tips on paths. It is also good practice for trekking with poles.'},
+ {k:'hillwalk',re:/hill walk/,n:'Hill walk',p:[Object.assign({},WALK1,{t:-80,th:52,sh:84,ft:-11,sl:11})],s:['Start on the flat to warm up.','Shorten your steps as it gets steeper.','Lean slightly into the hill and push through your back leg.','Come down slowly with soft knees.'],tip:'Keep a pace you could hold for an hour, not one that stops you every few minutes.'},
+ {k:'longwalk',re:/long walk/,n:'Long walk',p:[WALK1],s:['Pick a pace you can hold comfortably for hours.','Add 10 to 15 minutes every week or two.','Drink regularly and eat something if you are out for over 90 minutes.','Wear the shoes and socks you plan to trek in.'],tip:'Fix a hot spot on your foot as soon as you feel it, before it becomes a blister.'},
+ {k:'easywalk',re:/easy walk|after-meal walk/,n:'Easy walk',p:[WALK1],s:['Walk at a relaxed pace.','Let your arms swing and your shoulders drop.','Breathe through your nose if that is comfortable.','Stop while you still feel fresh.'],tip:'Ten minutes counts. It is a good choice after a long shift.'},
+ {k:'briskwalk',re:/brisk walk/,n:'Brisk walk',p:[WALK1],s:['Stand tall and look ahead.','Bend your elbows and swing your arms from the shoulder.','Take quicker steps instead of longer ones.','Push off through your toes.'],tip:'You should be breathing harder but still able to talk.'},
+ {k:'ruckwalk',re:/rucking|pack walk/,n:'Pack walk (rucking)',p:[Object.assign({},WALK1,{t:-84,rects:[[-13,-26,10,18]]})],s:['Pack the weight high and close to your back.','Tighten the shoulder straps, then the hip belt.','Stand tall and take normal steps.','Build up the time first, then the weight.'],tip:'New to it? Start with no more than about 10% of your body weight, two or three times a week.'},
+ {k:'stairclimb',re:/stair climb/,n:'Stair climbs',p:[{t:-80,th:20,sh:100,th2:100,sh2:95,ft2:30,ua:110,fa:40,ua2:60,fa2:0,rects:[[6,24,18,12],[24,12,14,24]]}],s:['Put your whole foot on the step.','Push down through your heel to stand up.','Keep your chest up and use the rail only for balance.','Walk down slowly to recover.'],tip:'Coming down is where people trip, so take your time.'},
+ {k:'trailhike',re:/hike on trails/,n:'Hike on trails',p:[Object.assign({},WALK1,{t:-80,th:55,sh:86,ft:-9,sl:9,rects:[[-13,-26,10,18]]})],s:['Check the route, the weather and how long it should take.','Start gently and settle into a steady pace.','Take small steps on steep or loose ground.','Drink and eat before you feel you need to.'],tip:'Tell someone where you are going and when you will be back.'},
+ {k:'backwalk',re:/backward walk/,n:'Backward walk',p:null,s:['Choose flat, clear ground, a track or a slow treadmill.','Step back onto the ball of your foot, then lower your heel.','Keep your knees softly bent and your chest tall.','Take small steps and glance behind you often.'],tip:'Clear the path first, and hold the rails on a treadmill until you are used to it.'},
+ {k:'heelwalk',re:/heel walk/,n:'Heel walk',p:[{th:78,sh:84,ft:-45,th2:102,sh2:100,ft2:-45,ua:105,fa:75}],s:['Stand tall and lift your toes off the floor.','Walk forward on your heels with small steps.','Keep your toes up the whole way.','Rest, then walk back.'],tip:'You should feel it in your shins. Hold a wall if your balance needs it.'},
+ {k:'toewalk',re:/toe walk/,n:'Toe walk',p:[{th:78,sh:84,ft:65,th2:102,sh2:100,ft2:65,ua:105,fa:75}],s:['Rise up onto the balls of your feet.','Walk forward with small steps, staying high.','Keep your ankles straight, not rolling out.','Lower down, rest and walk back.'],tip:'If your calves cramp, do fewer metres and build up.'},
+ {k:'amarch',re:/a-march/,n:'A-march',p:[AMARCH],s:['Stand tall with your elbows bent.','Lift one knee to hip height with your toes pulled up.','Put that foot down under your hips as the other knee comes up.','March forward slowly, opposite arm and leg together.'],tip:'Learn this before the A-skip. Do not lean back as the knee comes up.'},
+ {k:'askip',re:/a-skip/,n:'A-skip',p:[Object.assign({},AMARCH,{ft2:65}),{t:-88,th:60,sh:95,th2:85,sh2:95,ua:100,fa:20,ua2:75,fa2:0,ft2:0}],s:['Start with the A-march, then add a small skip on the standing leg.','Drive the knee to hip height, toes pulled up.','Snap the foot down under your hips.','Keep a steady rhythm with your arms.'],tip:'Stay light and springy; height matters less than rhythm.'},
+ {k:'bskip',re:/b-skip/,n:'B-skip',p:[Object.assign({},AMARCH,{ft2:65}),{t:-88,th:5,sh:35,ft:-40,th2:90,sh2:90,ft2:65,ua:125,fa:40,ua2:50,fa2:-40},{t:-88,th:62,sh:92,th2:92,sh2:92,ft2:0,ua:100,fa:20,ua2:75,fa2:0}],s:['Do an A-skip.','At the top, let the lower leg reach forward.','Sweep the leg back and down so the foot lands under your hips.','Skip onto the other side and repeat.'],tip:'Get comfortable with A-skips first. Do not kick hard if your hamstrings are tight.'},
+ {k:'highknees',re:/high knees/,n:'High knees',p:[{t:-86,th:-5,sh:95,ft:0,th2:92,sh2:92,ft2:65,ua:130,fa:40,ua2:45,fa2:-45}],s:['Run on the spot or move forward slowly.','Drive each knee up to about hip height.','Land softly on the balls of your feet.','Pump your arms in time.'],tip:'Stay tall: if you are leaning back, bring the knees a little lower.'},
+ {k:'buttkicks',re:/butt kick/,n:'Butt kicks',p:[{t:-85,th:78,sh:-135,ft:null,th2:92,sh2:92,ft2:65,ua:125,fa:35,ua2:55,fa2:-30}],s:['Jog forward slowly with short steps.','Bring each heel up towards your bottom.','Let the knee come slightly forward as the heel lifts.','Keep your steps quick and light.'],tip:'Lift the heel straight up under you; do not swing it out behind.'},
+ {k:'carioca',re:/carioca/,n:'Carioca (grapevine)',p:null,s:['Stand side-on to the way you are going, arms out.','Cross your back foot in front and step out sideways.','Cross it behind and step out again.','Keep going for 20 metres, then lead with the other side.'],tip:'Start at walking pace. Turn from the hips and keep your chest facing the same way.'},
+ {k:'ankling',re:/ankling/,n:'Ankling',p:[{t:-88,th:76,sh:80,ft:-20,th2:102,sh2:104,ft2:62,ua:115,fa:35,ua2:65,fa2:-10}],s:['Take very short steps with nearly straight knees.','Roll from the middle of your foot to your toes.','Pull your toes up as each foot lifts.','Get quicker as it becomes smooth.'],tip:'The movement comes from your ankles. Tiny steps are right.'},
+ {k:'bounding',re:/bounding/,n:'Bounding',p:[{t:-80,th:5,sh:95,ft:0,th2:132,sh2:146,ft2:65,ua:145,fa:50,ua2:35,fa2:-45,air:7}],s:['Jog into it after a full warm-up.','Push off hard and drive the front knee up.','Hang in the air for a moment, as if running in slow motion.','Land with a soft knee and go straight into the next one.'],tip:'High impact: do it on grass, only once easy running and skips feel comfortable.'},
+ {k:'pogo',re:/pogo/,n:'Pogo hops',p:[{ft:0,ua:105,fa:50},{ft:68,ua:105,fa:50,air:4}],s:['Stand tall with your feet hip-width apart.','Hop using your ankles, keeping your knees almost straight.','Land on the balls of your feet and spring straight back up.','Stop when the hops lose their bounce.'],tip:'Small and quick. Skip these if your shins or Achilles are sore.'},
  {k:'quadstr',re:/quad stretch/,n:'Standing quad stretch',p:[{th2:95,sh2:-110,ft2:null,ua:106,fa:106}],s:['Stand on one leg, holding a wall for balance if you need it.','Bend the other knee and hold that foot behind you.','Keep your knees close together and push your hips slightly forward.','Hold, then swap legs.'],tip:'Do not arch your lower back; the stretch should be in the front of the thigh.'},
  {k:'couch',re:/couch stretch/,n:'Couch stretch',p:[{th:0,sh:95,th2:110,sh2:-95,ft2:null,ua:60,fa:20,rects:[[-14,-22,3,40]]}],s:['Kneel with your back knee close to a wall and your shin up against it.','Step the other foot forward into a lunge.','Squeeze the glute of the back leg and lift your chest.','Hold and breathe, then swap sides.'],tip:'Put a cushion under the knee. Start with your hands on the front knee and come upright as it eases.'},
  {k:'ninety',re:/90\/90/,n:'90/90 hip switch',p:null,s:['Sit on the floor with both knees bent at 90 degrees, one leg in front and one to the side.','Sit tall with your hands behind you for support.','Lift your knees and rotate them over to the other side.','Keep switching slowly side to side.'],tip:'Lean back on your hands more if your hips feel stiff.'},
@@ -980,7 +1049,7 @@ var HOW=[
  {k:'handstand',re:/handstand/,n:'Wall handstand hold',p:[{t:90,th:-90,sh:-90,ua:90,fa:90,ft:null,rects:[[6,-46,4,90]]}],s:['Stand with your back to a wall, hands on the floor in front of you.','Walk your feet up the wall and your hands in until your chest faces the wall.','Lock your arms, push the floor away and squeeze your legs together.','Walk back down slowly.'],tip:'Start with a short hold and only walk as close to the wall as you can control.'},
  {k:'crow',re:/crow/,n:'Crow pose',p:null,s:['Squat down with your hands flat on the floor, shoulder-width apart.','Bend your elbows and rest your knees on the backs of your upper arms.','Lean forward slowly until your feet lift off the floor.','Hold, looking slightly ahead, then lower your feet.'],tip:'Put a cushion in front of you in case you tip forward.'},
  {k:'shrimp',re:/shrimp/,n:'Shrimp squat',p:null,s:['Stand on one leg and hold the other foot behind you.','Lower slowly, bending the standing knee, until your back knee touches the floor.','Lean your chest forward a little to stay balanced.','Drive up through the standing heel.'],tip:'Put a cushion under the back knee. Hold a door frame for balance while you learn.'},
- {k:'nordic',re:/nordic/,n:'Nordic hamstring curl',p:[{t:-90,th:90,sh:180,ua:90,fa:90,ft:null},{t:-45,th:135,sh:180,ua:45,fa:45,ft:null}],s:['Kneel on a cushion with your ankles hooked under something heavy or held by a partner.','Keep a straight line from knees to head.','Lower your body forward as slowly as you can.','Catch yourself with your hands and push back up.'],tip:'Go slowly; this is very hard on the hamstrings. Start with only a short lean forward.'},
+ {k:'nordic',re:/nordic.*curl/,n:'Nordic hamstring curl',p:[{t:-90,th:90,sh:180,ua:90,fa:90,ft:null},{t:-45,th:135,sh:180,ua:45,fa:45,ft:null}],s:['Kneel on a cushion with your ankles hooked under something heavy or held by a partner.','Keep a straight line from knees to head.','Lower your body forward as slowly as you can.','Catch yourself with your hands and push back up.'],tip:'Go slowly; this is very hard on the hamstrings. Start with only a short lean forward.'},
  {k:'broadjump',re:/broad jump/,n:'Broad jump',p:[{t:-50,th:15,sh:105,ua:150,fa:150},{t:-60,th:120,sh:110,ua:-40,fa:-40}],s:['Stand with feet hip-width apart.','Swing your arms back and dip into a quarter squat.','Swing your arms forward and jump as far forward as you can.','Land softly on both feet with bent knees and hold the landing.'],tip:'Land quietly. Walk back to the start between jumps and rest.'},
  {k:'vup',re:/v-up/,n:'V-up',p:[{t:180,th:0,sh:0,ua:180,fa:180,ft:null},{t:-135,th:-45,sh:-45,ua:-45,fa:-45,ft:null}],s:['Lie on your back with your arms overhead and legs straight.','Brace your abs and press your lower back down.','Lift your arms and straight legs together so your hands reach towards your feet.','Lower slowly back to the start.'],tip:'Bend your knees (a tuck-up) if your back arches or your legs drop.'},
  {k:'legraise',re:/leg raise/,n:'Lying leg raise',p:[{t:180,th:0,sh:0,ua:0,fa:0,ft:null},{t:180,th:-90,sh:-90,ua:0,fa:0,ft:null}],s:['Lie on your back with your hands by your sides or under your hips.','Press your lower back into the floor.','Lift your straight legs until they point at the ceiling.','Lower them slowly without letting your back arch.'],tip:'Only lower as far as you can keep your back flat.'},
@@ -1075,9 +1144,9 @@ function howFor(name){
 }
 function howPanel(h,name){
   var q=encodeURIComponent('how to '+String(name).replace(/\(.*?\)/g,'').trim()+' exercise form');
-  return '<div class="how">'+(h.p?hfigure(h.p,h.mode):'<p class="sub">Picture not available for this one. Follow the steps below.</p>')
+  return '<div class="how">'+(h.ef?heffort(h.ef):h.p?hfigure(h.p,h.mode):'<p class="sub">Picture not available for this one. Follow the steps below.</p>')
    +'<ol>'+h.s.map(function(x){return '<li>'+esc(x)+'</li>'}).join('')+'</ol>'
-   +'<p class="tip"><b>Avoid:</b> '+esc(h.tip)+'</p>'
+   +'<p class="tip"><b>Tip:</b> '+esc(h.tip)+'</p>'
    +'<a class="vid" href="https://www.youtube.com/results?search_query='+q+'" target="_blank" rel="noopener">Watch a video</a></div>';
 }
 function addHow(){
@@ -1517,7 +1586,40 @@ var LIB={
   ['run-incline','Incline treadmill walk','30 min at 8–12% incline','Do not hold the rails; shorten your step on steep settings.',1],
   ['run-stairs','Stair climbs','10 × 1 flight','Drive through the whole foot; walk down carefully.',1],
   ['run-hike','Hike on trails','60–120 min','Uneven ground and hills. Bring water and something to eat.',1],
-  ['run-easywalk','Easy walk','20–30 min','Relaxed pace. Good for recovery on a tired day.',1]],
+  ['run-easywalk','Easy walk','20–30 min','Relaxed pace. Good for recovery on a tired day.',1],
+  ['run-warmjog','Warm-up jog','10 min','Start at a shuffle and let the pace come up by itself.',1],
+  ['run-cooljog','Cool-down jog','10 min','Ease down to a slow jog, then a walk.',1],
+  ['run-progression','Progression run','30 min, faster every 10 min','Easy, then steady, then comfortably hard.',1],
+  ['run-cruise','Cruise intervals','3 × 8 min, 2 min jog','Tempo effort in pieces: comfortably hard, not a race.',1],
+  ['run-longint','Long intervals','5 × 3 min, 2 min jog','Hard but controlled; keep them even.',1],
+  ['run-shortint','Short repeats','10 × 1 min, 1 min jog','Quick and relaxed, with an easy jog between.',1],
+  ['run-track','Track repeats','6 × 400 m, 90 s walk','One lap at a time; aim for the same time on each.',1],
+  ['run-hillsprint','Short hill sprints','4–6 × 10 s, walk back','Steep hill, strong push, full recovery. Warm up well first.',1],
+  ['run-rolling','Rolling hills run','30–40 min','Keep the effort even; slow down on the climbs.',1],
+  ['run-downhill','Downhill running practice','4–6 × 30 s, gentle slope','Quick, short steps with soft knees.',1],
+  ['run-trail','Trail run','30–45 min','Lift your feet and look a few steps ahead.',1],
+  ['run-treadmill','Treadmill run','20–30 min','Easy pace; a 1% incline feels closer to outside.',1],
+  ['run-sand','Soft-sand run or walk','10–20 min','Short steps, easy effort. Build up slowly.',1],
+  ['run-trial','5 km time trial','1 × 5 km','Start steady and finish strong. Once a month is plenty.',1],
+  ['run-shuttle','Shuttle runs','6 × 5 lengths of 10 m','Lower your hips before each turn.',1],
+  ['run-intervalwalk','Interval walking (3 and 3)','5 × 3 min fast, 3 min easy','Fast means only a few words at a time.',1],
+  ['run-12330','12-3-30 treadmill walk','30 min at 12%, 4.8 km/h','Start at 5% and build up. Let go of the rails.',1],
+  ['run-nordic','Nordic walking with poles','30–45 min','Poles angled back; push off with every step.',1],
+  ['run-hillwalk','Hill walk','30–45 min','Short steps up, soft knees down.',1],
+  ['run-longwalk','Long walk','60–120 min','A pace you could hold all day. Good trek practice.',1],
+  ['run-meal','After-meal walk','10–15 min','A gentle stroll after eating.',1],
+  ['run-backward','Backward walk','3 × 20 m','Clear, flat ground. Small steps, soft knees.',1],
+  ['run-heel','Heel walk','2 × 20 m','Toes up the whole way. Works the shins.',1],
+  ['run-toewalk','Toe walk','2 × 20 m','High on the balls of your feet. Works the calves.',1],
+  ['run-amarch','A-march','2 × 20 m','Knee to hip height, toes up, stand tall.',1],
+  ['run-askip','A-skip','2 × 20 m','An A-march with a small skip. Light and rhythmic.',1],
+  ['run-bskip','B-skip','2 × 20 m','An A-skip with the lower leg reaching out, then sweeping back.',1],
+  ['run-highknees','High knees','2 × 20 m','Quick feet, knees to hip height, stay tall.',1],
+  ['run-buttkicks','Butt kicks','2 × 20 m','Heels straight up under you, short steps.',1],
+  ['run-carioca','Carioca (grapevine)','2 × 20 m each way','Sideways, crossing in front then behind.',1],
+  ['run-ankling','Ankling','2 × 20 m','Tiny steps, nearly straight knees, quick ankles.',1],
+  ['run-bounding','Bounding','3 × 20 m','Big, springy strides. Only after a full warm-up.',1],
+  ['run-pogo','Pogo hops','3 × 15','Small, quick hops from the ankles.',1]],
  cyc:[
   ['cyc-warm','Warm-up spin','5–10 min','Light gear, build the cadence gradually.',1],
   ['cyc-cool','Cool-down spin','5–10 min','Easy gear, let your heart rate come down.',1],
@@ -1612,13 +1714,20 @@ var READY=[
  {id:'mob-bed',cat:'mob',n:'Bedtime stretch',d:'10 min',e:'Your bed or a mat',i:'Slow and quiet, to wind down after a shift or a long day.',x:[['mob-neck','5 each way'],['mob-child','60 s'],['mob-supine-twist','45 s each side'],['mob-happy-baby','60 s'],['mob-legs-wall','3 min']]},
  {id:'run-start',cat:'run',n:'Run/walk starter',d:'25 min',e:'Running shoes',i:'For building up to continuous running. When it feels easy, run 2 min and walk 1.',x:[['run-warmwalk','5 min'],['run-runwalk','1 min run, 2 min walk × 6'],['run-cooldown','5 min']]},
  {id:'run-easy',cat:'run',n:'Easy run with strides',d:'40 min',e:'Running shoes',i:'Keep the run easy and conversational. The strides wake the legs up without making the session hard.',x:[['run-warmwalk','5 min'],['run-easy','25 min'],['run-strides','4 × 20 s'],['run-cooldown','5 min'],['mob-calf','45 s each side']]},
- {id:'run-hills',cat:'run',n:'Hill repeats',d:'35 min',e:'A steady hill of 1–2 minutes',i:'Strength for trek climbs. Push the uphills, recover fully on the way down.',x:[['run-easy','10 min warm-up jog'],['run-drills','2 × 20 m each'],['run-hills','6 × 60 s uphill'],['run-cooldown','5 min']]},
- {id:'run-tempo',cat:'run',n:'Tempo run',d:'40 min',e:'Running shoes',i:'Builds the pace you can hold for longer. Only once a week, on a home week.',x:[['run-easy','10 min warm-up jog'],['run-tempo','15–20 min'],['run-easy','10 min cool-down jog'],['mob-hipflexor','45 s each side']]},
+ {id:'run-hills',cat:'run',n:'Hill repeats',d:'35 min',e:'A steady hill of 1–2 minutes',i:'Strength for trek climbs. Push the uphills, recover fully on the way down.',x:[['run-warmjog','10 min'],['run-drills','2 × 20 m each'],['run-hills','6 × 60 s uphill'],['run-cooldown','5 min']]},
+ {id:'run-tempo',cat:'run',n:'Tempo run',d:'40 min',e:'Running shoes',i:'Builds the pace you can hold for longer. Only once a week, on a home week.',x:[['run-warmjog','10 min'],['run-tempo','15–20 min'],['run-cooljog','10 min'],['mob-hipflexor','45 s each side']]},
  {id:'run-fartlek',cat:'run',n:'Fartlek',d:'30 min',e:'Running shoes',i:'Playful speed work: surge when you feel like it, jog until you recover.',x:[['run-warmwalk','5 min'],['run-fartlek','20 min with 30–60 s surges'],['run-cooldown','5 min']]},
  {id:'walk-brisk',cat:'run',n:'Brisk walk',d:'40 min',e:'Walking shoes',i:'Good on a work swing or a tired day. Pick up the pace for the middle 20 minutes.',x:[['run-easywalk','10 min'],['run-brisk','20 min'],['run-cooldown','10 min']]},
  {id:'walk-trek',cat:'run',n:'Trek training walk',d:'75 min',e:'Backpack with 8–10 kg, hills or stairs',i:'Practise for trek days: the pack, the hills and long time on your feet.',x:[['run-warmwalk','10 min'],['run-ruck','45–60 min, 8–10 kg pack'],['run-stairs','10 × 1 flight'],['mob-calf','45 s each side'],['mob-hipflexor','45 s each side']]},
  {id:'walk-incline',cat:'run',n:'Incline treadmill walk',d:'35 min',e:'A treadmill',i:'Hill fitness when you cannot get outside. Build the incline gradually.',x:[['run-warmwalk','5 min'],['run-incline','25 min at 8–12% incline'],['run-cooldown','5 min']]},
  {id:'walk-shift',cat:'run',n:'Easy walk after a shift',d:'25 min',e:'Walking shoes',i:'Loosens tired legs after a long shift without adding fatigue.',x:[['run-easywalk','20 min'],['mob-calf','45 s each side'],['mob-hamstring','45 s each side']]},
+ {id:'run-progress',cat:'run',n:'Progression run',d:'40 min',e:'Running shoes',i:'Start easy and finish strong. A gentler way into faster running than a tempo run.',x:[['run-warmwalk','5 min'],['run-progression','30 min, faster every 10 min'],['run-cooldown','5 min'],['mob-calf','45 s each side']]},
+ {id:'run-intervals',cat:'run',n:'3-minute intervals',d:'50 min',e:'Running shoes, a flat route',i:'A hard session for fitness. No more than once a week, well away from heavy leg days and hills.',x:[['run-warmjog','10 min'],['run-askip','2 × 20 m'],['run-strides','3 × 20 s'],['run-longint','5 × 3 min, 2 min jog'],['run-cooljog','10 min']]},
+ {id:'run-form',cat:'run',n:'Running form drills',d:'25 min',e:'20 m of flat ground',i:'Lighter, quicker feet. Slow and neat first; walk back between each drill.',x:[['run-warmjog','8 min'],['run-amarch','2 × 20 m'],['run-askip','2 × 20 m'],['run-highknees','2 × 20 m'],['run-buttkicks','2 × 20 m'],['run-ankling','2 × 20 m'],['run-strides','4 × 20 s']]},
+ {id:'run-longday',cat:'run',n:'Long easy run',d:'75 min',e:'Running shoes, water',i:'Easy from start to finish. Cut it short if you are coming off night shifts.',x:[['run-warmwalk','5 min'],['run-long','60 min'],['run-cooldown','5 min'],['mob-hipflexor','45 s each side'],['mob-hamstring','45 s each side']]},
+ {id:'walk-interval',cat:'run',n:'Interval walking',d:'40 min',e:'Walking shoes, a watch or phone',i:'Three minutes fast, three minutes easy, known as Japanese walking after the university study that tested it. Low impact and works well on a work swing.',x:[['run-warmwalk','5 min'],['run-intervalwalk','5 × 3 min fast, 3 min easy'],['run-cooldown','5 min']]},
+ {id:'walk-12330',cat:'run',n:'12-3-30 treadmill',d:'40 min',e:'A treadmill',i:'12% incline, 4.8 km/h (3 mph), 30 minutes. If that is too steep, start at 5% and add a little each week.',x:[['run-warmwalk','5 min on the flat'],['run-12330','30 min at 12%, 4.8 km/h'],['run-cooldown','5 min on the flat'],['mob-calf','45 s each side']]},
+ {id:'walk-feet',cat:'run',n:'Strong feet and shins',d:'15 min',e:'20 m of flat ground, a step',i:'Small exercises for runners and hikers. Do them two or three times a week, on fresh legs.',x:[['run-heel','2 × 20 m'],['run-toewalk','2 × 20 m'],['run-backward','3 × 20 m'],['cal-calf','2 × 15 each leg'],['run-pogo','2 × 15'],['mob-ankle','10 each way']]},
  {id:'cyc-recovery',cat:'cyc',n:'Easy recovery spin',d:'30 min',e:'A bike or stationary bike',i:'Flushes out tired legs without adding fatigue. Keep it genuinely easy.',x:[['cyc-warm','5 min'],['cyc-easy','20 min'],['cyc-cool','5 min']]},
  {id:'cyc-endurance',cat:'cyc',n:'Endurance ride',d:'75 min',e:'A bike, water and a snack',i:'Builds the aerobic base that carries you through long trek days.',x:[['cyc-warm','10 min'],['cyc-endurance','60 min'],['cyc-cool','5 min']]},
  {id:'cyc-hills',cat:'cyc',n:'Hill climbs',d:'45 min',e:'A bike and a hill, or a stationary bike',i:'Leg strength for climbs. Stay seated for the long climbs, stand for the short ones.',x:[['cyc-warm','10 min'],['cyc-hills','5 × 3 min'],['cyc-standing','4 × 1 min'],['cyc-cool','5 min']]},
@@ -1640,6 +1749,8 @@ function durMins(d){ d=String(d||''); var h=d.match(/(\d+(?:\.\d+)?)\s*(?:h\b|ho
 function wcatLabel(c){ var x=WCATS.filter(function(y){return y[0]===c})[0]; return x?x[1]:'My workout' }
 function slugify(t){ return String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') }
 // Every workout in one shape: {src, id, cat, n, d, e, i, ex:[{id,n,sr,cue,nw}], key, c}
+// The same item can appear twice in a workout (warm-up and finish), so give repeats their own id to tick separately
+function uniqEx(w){ var seen={}; w.ex.forEach(function(e){ var n=seen[e.id]=(seen[e.id]||0)+1; if(n>1) e.id+='~'+n }); return w }
 function allReady(){
   var a=READY.map(function(r){ return {src:'ready',id:r.id,cat:r.cat,n:r.n,d:r.d,e:r.e,i:r.i,key:'r:'+r.id,c:wcatLabel(r.cat),
     ex:r.x.map(function(x){return libEx(x[0],x[1])}).filter(Boolean)} });
@@ -1647,7 +1758,7 @@ function allReady(){
     ex:q.x.map(function(x){return {id:'n:'+slugify(x[0]),n:x[0],sr:x[1],cue:'',nw:true}})}) });
   YOGA.forEach(function(y){ a.push({src:'ready',id:'y-'+slugify(y.n),cat:'yoga',lv:y.lv,n:y.n,d:y.d,e:y.e,i:y.lv+'. '+y.i,key:'y:'+y.n,c:'Yoga',
     ex:y.x.map(function(x){return {id:'n:'+slugify(x[0]),n:x[0],sr:x[1],cue:'',nw:true}})}) });
-  return a;
+  return a.map(uniqEx);
 }
 function myWorkouts(){ return (cfg.myWorkouts||[]).map(function(w){ return {src:'mine',id:w.id,cat:'mine',n:w.name,d:w.d||'',e:'',i:'',key:'m:'+w.id,c:'My workout',ex:w.ex||[]} }) }
 function findWorkout(src,id){ return (src==='mine'?myWorkouts():allReady()).filter(function(w){return w.id===id})[0] }
