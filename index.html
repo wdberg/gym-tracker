@@ -430,7 +430,7 @@ var cfgVer=0, cfgSaved=0, cfgTimer=null, cfgQueue=Promise.resolve();
 function setSync(){
   var el=document.getElementById('sync'); if(!el) return;
   var pending=Object.keys(dirty).length>0||cfgVer!==cfgSaved;
-  el.textContent=!sbOn()?'Saved on this device'
+  el.textContent=!sbOn()?(!sbWaiting()?'Saved on this device':navigator.onLine===false?'Offline. Will sync when you are back online.':'Syncing…')
     :sbStatus==='error'?'Offline. Will sync when you are back online.':(pending||sbStatus==='busy')?'Syncing…':'Synced';
 }
 function touch(date){
@@ -453,54 +453,117 @@ function typing(){var a=document.activeElement; return !!a&&(a.tagName==='INPUT'
 function editing(){return !!state.musicEdit||(state.tab==='plan'&&(!!state.edit||state.ptab==='cardio'))}
 
 /* ---------- cross-device sync with Supabase ---------- */
-var SB=null, sbUser=null, sbStatus='ok', lastSync=0, pulling=false;
+var SB=null, sbUser=null, sbStatus='ok', lastSync=0, pulling=false, joining=false, news=false;
 function sbOn(){return !!(SB&&sbUser)}
+// Signed in, but the session is not confirmed yet: starting up, or opened offline.
+function sbWaiting(){try{return !!(SB&&!sbUser&&localStorage.getItem(SB.auth.storageKey))}catch(e){return false}}
 function sbMark(s){sbStatus=s; setSync()}
-function pushLog(date){
-  var v=ver[date], data=clone(state.logs[date]||{});
+// The cloud copy this device last saw: {uid, logs, plan, k14}, with all set once every day has been seen. Comparing both
+// sides with it shows which one changed what, so edits made on two devices are combined. Only where both changed the same
+// thing does one replace the other: the device used last on that day (or, for settings, last changed) wins.
+// join is set until the first sync after signing in: 'new' on a device that was never signed in, 'switch' for another account.
+var BASE_LS='gt-base.v1', base=lsJ(BASE_LS); if(!isObj(base.logs)) base.logs={};
+var DAY=['_u','x','k'], PLAN=['u','myWorkouts','id'], K14S=['_u']; // time stamp, list to match up item by item, its key
+function same(a,b){return JSON.stringify(a)===JSON.stringify(b)}
+function merge3(b,l,r,mine){ // base, this device, the cloud; mine = this device has the more recent edit
+  if(same(l,b)) return r;
+  if(same(r,b)||same(l,r)) return l;
+  if(!isObj(l)||!isObj(r)) return mine?l:r;
+  var o={}; if(!isObj(b)) b={};
+  Object.keys(Object.assign({},r,l)).forEach(function(k){var v=merge3(b[k],l[k],r[k],mine); if(v!==undefined) o[k]=v});
+  return o;
+}
+// Returns [the copy to use, true if the cloud needs it].
+function settle(b,l,r,t){
+  var s=t[0], f=t[1], lu=l[s]||0, ru=r[s]||0, bu=b&&b[s]||0;
+  if(lu===ru) return [l,false];
+  if(!b||lu===bu||ru<=bu) return lu>ru?[l,true]:[r,false];
+  function open(o){
+    o=Object.assign({},o); delete o[s]; Object.keys(o).forEach(function(k){if(o[k]==='') delete o[k]});
+    if(f){var m={}; (o[f]||[]).forEach(function(e){m[e[t[2]]]=e}); o[f]=m}
+    return o;
+  }
+  var m=merge3(open(b),open(l),open(r),lu>ru); if(same(m,open(r))) return [r,false];
+  if(f) m[f]=Object.keys(m[f]).map(function(k){return m[f][k]});
+  m[s]=Math.max(lu,ru)+1+Math.random(); return [m,true]; // a fraction, so two devices merging at once cannot end up with equal stamps
+}
+function mergeDay(d,rem){ // true if the cloud needs this device's copy
+  var loc=state.logs[d], got;
+  if(!rem){got=!!loc&&(hasContent(loc)||!!loc.mode); if(!got) delete dirty[d]; return got}
+  got=!loc||base.join==='switch'?[rem,false]:settle(base.join?{}:base.logs[d]||(base.all?{}:null),loc,rem,DAY);
+  if(got[0]!==loc){state.logs[d]=got[0]; news=true}
+  base.logs[d]=clone(rem); if(!got[1]) delete dirty[d];
+  return got[1];
+}
+function mergeCfg(rd){
+  if(!isObj(rd)||!isObj(rd.plan)) return true;
+  var rem=normalize(rd.plan), rk=isObj(rd.k14)?rd.k14:{}, lk=k14get(), j=base.join, got; rem.u=+rd.u||0;
+  // After signing in the account's plan wins over the one on the device, unless it is still the untouched default (u=1).
+  got=j&&(rem.u>1||!(cfg.u>1))?[rem,false]:settle(base.plan,cfg,rem,PLAN);
+  if(got[0]!==cfg){cfg=normalize(got[0]); try{localStorage.setItem(CFG_LS,JSON.stringify(cfg))}catch(e){} applyTheme(); state.sel=clamp(state.sel); news=true}
+  base.plan=clone(rem); if(!got[1]) cfgSaved=cfgVer;
+  var gk=j==='switch'?[rk,false]:settle(j?{}:base.k14,lk,rk,K14S);
+  if(gk[0]!==lk){k14set(gk[0]); news=true}
+  base.k14=clone(rk);
+  return got[1]||gk[1];
+}
+function sbDone(){
+  persistLocal(); lsS(BASE_LS,base); lastSync=Date.now(); sbMark('ok');
+  if((news||state.tab==='setup')&&!typing()&&!editing()){news=false; render()}
+}
+// Saving reads the cloud copy first (unless a pull just did), so a change made elsewhere is merged and not overwritten.
+function pushLog(date,checked){
+  var uid=sbUser.id;
   queues[date]=(queues[date]||Promise.resolve()).then(function(){
-    return SB.from('logs').upsert({user_id:sbUser.id,day:date,data:data,updated_at:new Date().toISOString()},{onConflict:'user_id,day'});
-  }).then(function(r){ if(r&&r.error) throw r.error; if(ver[date]===v) delete dirty[date]; lastSync=Date.now(); sbMark('ok') },function(){sbMark('error')})
-    .catch(function(){sbMark('error')});
+    return checked?null:SB.from('logs').select('data').eq('day',date).maybeSingle();
+  }).then(function(r){
+    if(r&&r.error) throw r.error; if(!sbUser||sbUser.id!==uid) throw new Error('signed out');
+    if(r&&!mergeDay(date,r.data?cleanDay(r.data.data)||{}:null)) return;
+    var v=ver[date], l=W(date), data; if(!l._u) l._u=1; data=clone(l);
+    return SB.from('logs').upsert({user_id:uid,day:date,data:data,updated_at:new Date().toISOString()},{onConflict:'user_id,day'}).then(function(r){
+      if(r&&r.error) throw r.error; base.logs[date]=data; if(ver[date]===v) delete dirty[date];
+    });
+  }).then(sbDone).catch(function(){sbMark('error')});
 }
-function pushCfg(){
-  var v=cfgVer, body={plan:clone(cfg),k14:k14get(),u:cfg.u||Date.now()};
+function pushCfg(checked){
+  var uid=sbUser.id;
   cfgQueue=cfgQueue.then(function(){
-    return SB.from('settings').upsert({user_id:sbUser.id,data:body,updated_at:new Date().toISOString()},{onConflict:'user_id'});
-  }).then(function(r){ if(r&&r.error) throw r.error; cfgSaved=Math.max(cfgSaved,v); lastSync=Date.now(); sbMark('ok') })
-    .catch(function(){sbMark('error')});
+    return checked?null:SB.from('settings').select('data').maybeSingle();
+  }).then(function(r){
+    if(r&&r.error) throw r.error; if(!sbUser||sbUser.id!==uid) throw new Error('signed out');
+    if(r&&!mergeCfg(r.data&&r.data.data)) return;
+    if(!cfg.u) cfg.u=1; var v=cfgVer, body=clone({plan:cfg,k14:k14get(),u:cfg.u});
+    return SB.from('settings').upsert({user_id:uid,data:body,updated_at:new Date().toISOString()},{onConflict:'user_id'}).then(function(r){
+      if(r&&r.error) throw r.error; base.plan=body.plan; base.k14=body.k14; cfgSaved=Math.max(cfgSaved,v);
+    });
+  }).then(sbDone).catch(function(){sbMark('error')});
 }
-// Two-way merge: for each day the most recent edit wins (by its _u timestamp).
 function pull(){
-  if(!sbOn()||pulling) return; pulling=true; sbMark('busy');
+  if(!sbOn()||pulling) return; pulling=true; sbMark('busy'); var uid=sbUser.id;
   Promise.all([SB.from('logs').select('day,data'),SB.from('settings').select('data').maybeSingle()]).then(function(res){
-    var lr=res[0], sr=res[1]; if(lr.error) throw lr.error; if(sr.error) throw sr.error;
-    var remote={}, changed=false;
-    (lr.data||[]).forEach(function(r){ if(/^\d{4}-\d{2}-\d{2}$/.test(r.day)) remote[r.day]=r.data||{} });
-    Object.keys(remote).forEach(function(d){ if(dirty[d]) return; var loc=state.logs[d];
-      if(!loc||(remote[d]._u||0)>(loc._u||0)){state.logs[d]=remote[d]; changed=true} });
-    Object.keys(state.logs).forEach(function(d){ var loc=state.logs[d], rem=remote[d];
-      if(!hasContent(loc)&&!loc.mode) return;
-      if(!rem||(loc._u||0)>(rem._u||0)||dirty[d]){ if(!loc._u) loc._u=1; ver[d]=(ver[d]||0)+1; dirty[d]=true; pushLog(d) } });
-    var rd=sr.data&&sr.data.data;
-    if(rd&&rd.plan&&(rd.u||0)>(cfg.u||0)&&cfgVer===cfgSaved){
-      cfg=normalize(rd.plan); cfg.u=rd.u; try{localStorage.setItem(CFG_LS,JSON.stringify(cfg))}catch(e){}
-      if(rd.k14&&typeof rd.k14==='object') k14set(rd.k14); applyTheme(); state.sel=clamp(state.sel); changed=true;
-    } else if(!rd||(cfg.u||0)>(rd.u||0)) pushCfg();
-    persistLocal(); lastSync=Date.now(); pulling=false; sbMark('ok');
-    if((changed||state.tab==='setup')&&!typing()&&!state.edit) render();
-  }).catch(function(){pulling=false; sbMark('error')});
+    var lr=res[0], sr=res[1], rows={}, remote; if(lr.error) throw lr.error; if(sr.error) throw sr.error;
+    if(!sbUser||sbUser.id!==uid) return;
+    (lr.data||[]).forEach(function(r){rows[r.day]=r.data}); remote=cleanLogs(rows);
+    Object.keys(Object.assign({},state.logs,remote)).forEach(function(d){
+      if(mergeDay(d,remote[d])){ver[d]=(ver[d]||0)+1; dirty[d]=true; pushLog(d,true)} });
+    if(mergeCfg(sr.data&&sr.data.data)) pushCfg(true);
+    delete base.join; base.all=true; sbDone();
+  }).catch(function(){sbMark('error')}).then(function(){pulling=false; if(sbUser&&sbUser.id!==uid) pull()});
 }
+function sbSetUser(u){ // true if this signed in or out
+  var was=!!sbUser; sbUser=u;
+  if(u&&base.uid!==u.id){base={uid:u.id,logs:{},join:base.uid?'switch':joining?'new':undefined}; lsS(BASE_LS,base)}
+  if(!was&&u) pull();
+  return was!==!!u;
+}
+// Give up on a request after 20 s. One that never gets an answer on a weak signal would otherwise block syncing until a restart.
+function sbFetch(url,o){var c=new AbortController(); setTimeout(function(){c.abort()},20000); return fetch(url,Object.assign({},o,{signal:o&&o.signal||c.signal}))}
 function startSync(){
   try{
     if(!window.supabase||!window.GT_SYNC) return;
-    SB=window.supabase.createClient(window.GT_SYNC.url,window.GT_SYNC.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-    SB.auth.getSession().then(function(r){ var s=r&&r.data&&r.data.session; if(s&&!sbUser){sbUser=s.user; pull()} if(!typing()) render() });
-    SB.auth.onAuthStateChange(function(ev,session){
-      var was=!!sbUser; sbUser=session?session.user:null;
-      if(!was&&sbUser) pull();
-      if(was!==!!sbUser&&!typing()) render(); setSync();
-    });
+    SB=window.supabase.createClient(window.GT_SYNC.url,window.GT_SYNC.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false},global:{fetch:sbFetch}});
+    SB.auth.getSession().then(function(r){ var s=r&&r.data&&r.data.session; if(s&&!sbUser) sbSetUser(s.user); if(!typing()) render() });
+    SB.auth.onAuthStateChange(function(ev,session){ if(sbSetUser(session?session.user:null)&&!typing()) render(); setSync() });
     document.addEventListener('visibilitychange',function(){ if(!document.hidden) pull() });
     window.addEventListener('online',pull);
     setInterval(function(){ if(!document.hidden) pull() },120000);
@@ -535,7 +598,7 @@ function sbCreds(){var e=document.getElementById('sb-email'), p=document.getElem
 function sbSignIn(){
   var c=sbCreds(); if(!c.email||!c.password){sbMsg('Enter your email and password.'); return}
   sbMsg('Signing in…');
-  sbBusy(true);
+  sbBusy(true); joining=true;
   SB.auth.signInWithPassword(c).then(function(r){
     sbBusy(false);
     if(r.error) sbMsg(sbErr(r.error));
@@ -555,7 +618,7 @@ function sbChangePw(){
 function sbSignUp(){
   var c=sbCreds(); if(!c.email||c.password.length<6){sbMsg('Enter your email and a password of at least 6 characters.'); return}
   sbMsg('Creating your account…');
-  sbBusy(true);
+  sbBusy(true); joining=true;
   SB.auth.signUp(c).then(function(r){
     sbBusy(false);
     if(r.error) sbMsg(sbErr(r.error));
@@ -614,7 +677,7 @@ function viewToday(){
     +'<div class="mid"><div class="eyebrow">'+esc(dShort(date))+' · Week '+p.week+' of '+cfg.weeks+' · Day '+(p.i+1)+' of '+DAYS()+'</div>'
     +(date!==clamp(TODAY)?'<button class="linkbtn" data-act="today">Jump to today</button>':'')+'</div>'
     +'<button class="iconbtn" data-act="day" data-d="1" aria-label="Next day"'+(date>=E()?' disabled':'')+'>›</button></div>';
-  if(SB&&!sbUser&&!hintOff()) h+='<p class="note">Sign in to keep your workouts in sync on all your devices. <span class="btnrow" style="margin-top:8px"><button class="btnp sm primary" data-act="go-setup">Set up sync</button><button class="btnp sm" data-act="hint-off">Not now</button></span></p>';
+  if(SB&&!sbUser&&!sbWaiting()&&!hintOff()) h+='<p class="note">Sign in to keep your workouts in sync on all your devices. <span class="btnrow" style="margin-top:8px"><button class="btnp sm primary" data-act="go-setup">Set up sync</button><button class="btnp sm" data-act="hint-off">Not now</button></span></p>';
   if(TODAY<S()&&date===S()) h+='<p class="note">Your block starts on '+esc(dLong(S()))+'. This is your first session.</p>';
   if(TODAY>E()&&date===E()) h+='<p class="note">Your '+cfg.weeks+'-week block finished on '+esc(dLong(E()))+'. Start a new one from Setup.</p>';
   h+='<div><div class="eyebrow">'+esc(p.focus)+'</div><h1 class="title">'+esc(title)+'</h1><p class="sub">'+(sess?esc(sess.dur)+(mode==='work'?' · moderate effort, 2–3 reps in reserve':' · keep 2–3 reps in reserve'):esc(p.target))+'</p></div>';
@@ -1842,16 +1905,17 @@ app.addEventListener('click',function(ev){
   /* routine editor */
   else if(a==='edit'){var r=cfg.routines[b.dataset.k], side=b.dataset.s, src=r[side]||{name:r.gym.name+' (at work)',dur:'30–45 min',ex:[]};
     state.edit={key:b.dataset.k,side:side,draft:clone(src)}; render(); window.scrollTo(0,0)}
-  else if(a==='new-routine'){var k=newKey(); cfg.routines[k]={gym:{name:'New routine',dur:'45–60 min',ex:[]},work:{name:'New routine (at work)',dur:'30–45 min',ex:[]}};
-    state.edit={key:k,side:'gym',draft:clone(cfg.routines[k].gym),isNew:true}; render(); window.scrollTo(0,0)}
+  else if(a==='new-routine'){
+    state.edit={key:null,side:'gym',draft:{name:'New routine',dur:'45–60 min',ex:[]}}; render(); window.scrollTo(0,0)}
   else if(a==='ed-add'){e.draft.ex.push({id:newId(),n:'',sr:'3 × 10',cue:'',nw:false}); render(); var inp=document.getElementById('ed-n-'+(e.draft.ex.length-1)); if(inp) inp.focus()}
   else if(a==='ed-del'){e.draft.ex.splice(+b.dataset.i,1); render()}
   else if(a==='ed-up'||a==='ed-down'){var i=+b.dataset.i, j=a==='ed-up'?i-1:i+1, xs=e.draft.ex; var tmp=xs[i]; xs[i]=xs[j]; xs[j]=tmp; render()}
-  else if(a==='ed-copy'){var g=cfg.routines[e.key].gym; e.draft.ex=g.ex.map(function(x){var c=clone(x); c.id=newId(); return c}); render()}
+  else if(a==='ed-copy'){var g=cfg.routines[e.key]; e.draft.ex=(g?g.gym.ex:[]).map(function(x){var c=clone(x); c.id=newId(); return c}); render()}
   else if(a==='ed-save'){
     var dr=e.draft; dr.ex=dr.ex.filter(function(x){return x.n.trim()}); dr.name=dr.name.trim()||'Untitled routine';
-    cfg.routines[e.key][e.side]=dr; saveCfg(); state.edit=null; state.ptab='routines'; render(); toast('Routine saved'); window.scrollTo(0,0)}
-  else if(a==='ed-cancel'){ if(e.isNew) delete cfg.routines[e.key]; state.edit=null; render()}
+    var rk=e.key||newKey(), rt=cfg.routines[rk]||(cfg.routines[rk]={gym:{name:dr.name,dur:dr.dur,ex:[]},work:{name:dr.name+' (at work)',dur:'30–45 min',ex:[]}}); // added now, so a sync cannot remove it half-written
+    rt[e.side]=dr; saveCfg(); state.edit=null; state.ptab='routines'; render(); toast('Routine saved'); window.scrollTo(0,0)}
+  else if(a==='ed-cancel'){state.edit=null; render()}
   else if(a==='ed-remove'){e.confirmDel=true; render()}
   else if(a==='ed-remove-no'){e.confirmDel=false; render()}
   else if(a==='ed-remove-yes'){delete cfg.routines[e.key]; cfg.week=cfg.week.map(function(k){return k===e.key?'rest':k}); saveCfg(); state.edit=null; render(); toast('Routine deleted')}
@@ -1867,7 +1931,7 @@ app.addEventListener('click',function(ev){
   else if(a==='check-update'){checkUpdate(true)}
   else if(a==='sb-up') sbSignUp();
   else if(a==='sb-sync') pull();
-  else if(a==='sb-out'){SB.auth.signOut().then(function(){toast('Signed out. Your log stays on this device.')})}
+  else if(a==='sb-out'){SB.auth.signOut({scope:'local'}).then(function(r){toast(r&&r.error?'You are offline, so you are still signed in. Try again later.':'Signed out. Your log stays on this device.')})} // local: other devices stay signed in
   else if(a==='go-setup') go('setup');
   else if(a==='hint-off'){try{localStorage.setItem('gt-sync-hint','off')}catch(x){} render()}
   /* backup + 14-day */
