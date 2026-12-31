@@ -190,6 +190,16 @@ ul.plain{margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6
 .restbar.done{background:var(--done); color:var(--on-status)}
 body.resting .app{padding-bottom:170px}
 .tpill{border:0; cursor:pointer; background:var(--accent); color:var(--accent-ink); font-variant-numeric:tabular-nums}
+/* Workouts */
+.app > .linkbtn{align-self:flex-start}
+.chips{display:flex; flex-wrap:wrap; gap:6px}
+.chips .btnp[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
+.ct{font-variant-numeric:tabular-nums; opacity:.7; font-weight:600; margin-left:2px}
+.wcard{display:flex; flex-direction:column; gap:3px; width:100%; text-align:left; background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:12px 14px; cursor:pointer}
+.wcard b{font:700 20px/1.15 var(--display); text-transform:uppercase; letter-spacing:.02em}
+.wcard:hover{border-color:var(--accent)}
+.librow{display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; padding:8px 0; border-top:1px solid var(--line)}
+.librow:first-child{border-top:0}
 .toast{position:fixed; left:50%; transform:translateX(-50%); bottom:calc(76px + env(safe-area-inset-bottom,0px)); background:var(--ink); color:var(--bg); padding:10px 16px; border-radius:99px; font-weight:600; font-size:15px; z-index:20; max-width:calc(100% - 32px)}
 
 .howbtn{margin-left:6px; min-height:30px; font:600 12px var(--body,system-ui); letter-spacing:.05em; text-transform:uppercase; padding:3px 10px; border-radius:999px; border:1px solid var(--line); background:var(--surface2,#fff); color:var(--muted); cursor:pointer; vertical-align:middle}
@@ -232,7 +242,7 @@ nav.tabs a[aria-current="page"]{color:var(--ink); background:var(--surface2); bo
 <script>
 (function(){
 'use strict';
-var APP_VERSION='2.6.0';
+var APP_VERSION='2.7.0';
 
 /* ---------- dates ---------- */
 function pad(n){return String(n).padStart(2,'0')}
@@ -323,13 +333,14 @@ var COLOR_KEYS=[['accent','Main colour (gym days, buttons, active tab)'],['work'
 
 function normalize(c){
   var o=clone(DEFAULT); if(!c||typeof c!=='object') return o;
-  ['name','start','weeks','week','routines','cardio','recovery','focus','theme','preset','mode','u','music','rest','autoRest','sound','soundType','volume','countdown','voice'].forEach(function(k){ if(c[k]!==undefined) o[k]=c[k] });
+  ['name','start','weeks','week','routines','cardio','recovery','focus','theme','preset','mode','u','music','rest','autoRest','sound','soundType','volume','countdown','voice','myWorkouts'].forEach(function(k){ if(c[k]!==undefined) o[k]=c[k] });
   if(!/^\d{4}-\d{2}-\d{2}$/.test(o.start)) o.start=DEFAULT.start;
   o.weeks=Math.min(12,Math.max(2,parseInt(o.weeks,10)||12));
   if(!Array.isArray(o.week)||o.week.length!==7) o.week=DEFAULT.week.slice();
   if(!o.routines||typeof o.routines!=='object') o.routines=clone(DEFAULT.routines);
   ['run','long','walk'].forEach(function(k){ if(!o.cardio[k]) o.cardio[k]=clone(DEFAULT.cardio[k]) });
   if(!Array.isArray(o.focus)||!o.focus.length) o.focus=DEFAULT.focus.slice();
+  if(!Array.isArray(o.myWorkouts)) o.myWorkouts=[];
   return o;
 }
 var CFG_LS='gymcfg.v1', cfg;
@@ -345,6 +356,7 @@ function stageOf(list,w){var L=list.length; if(!L) return ''; if(cfg.weeks<=1||L
 function names(){
   var m={}; Object.keys(cfg.routines).forEach(function(k){var r=cfg.routines[k];
     (r.gym.ex||[]).forEach(function(e){m[e.id]=e.n}); (r.work&&r.work.ex||[]).forEach(function(e){m[e.id]=e.n+' (at work)'})});
+  Object.keys(LIBMAP).forEach(function(k){ if(!m[LIBMAP[k].id]) m[LIBMAP[k].id]=LIBMAP[k].n });
   return m;
 }
 function slotLabel(key){
@@ -596,8 +608,8 @@ function lastW(id,date){
 }
 function exRow(e,l,date){
   var s=(l.ex&&l.ex[e.id])||{}, last=e.nw?'':lastW(e.id,date);
-  var wt=e.nw?'':'<div class="wt"><div class="wrap"><input id="w-'+esc(e.id)+'" data-act="w" data-id="'+esc(e.id)+'" inputmode="decimal" autocomplete="off" value="'+esc(s.w||'')+'" placeholder="'+esc(last||'kg')+'" aria-label="Weight in kg for '+esc(e.n)+'"><span>kg</span></div><small>'+(last?'last '+esc(last)+' kg':'')+'</small></div>';
-  return '<div class="ex'+(s.d?' is-done':'')+'"><button class="chk" data-act="chk" data-id="'+esc(e.id)+'" aria-pressed="'+!!s.d+'" aria-label="Mark '+esc(e.n)+' done"></button>'
+  var wt=e.nw?'':'<div class="wt"><div class="wrap"><input id="w-'+esc(e.id)+'" data-act="w" data-id="'+esc(e.id)+'" data-date="'+date+'" inputmode="decimal" autocomplete="off" value="'+esc(s.w||'')+'" placeholder="'+esc(last||'kg')+'" aria-label="Weight in kg for '+esc(e.n)+'"><span>kg</span></div><small>'+(last?'last '+esc(last)+' kg':'')+'</small></div>';
+  return '<div class="ex'+(s.d?' is-done':'')+'"><button class="chk" data-act="chk" data-id="'+esc(e.id)+'" data-date="'+date+'" aria-pressed="'+!!s.d+'" aria-label="Mark '+esc(e.n)+' done"></button>'
    +'<div><div class="ex-name">'+esc(e.n)+'</div><div class="ex-sr">'+esc(e.sr)+'</div>'+(e.cue?'<div class="ex-cue">'+esc(e.cue)+'</div>':'')+'</div>'+wt+'</div>';
 }
 function viewToday(){
@@ -811,12 +823,12 @@ function guideCard(r,work){
 }
 function daysFor(key){return cfg.week.map(function(k,i){return k===key?wd(addDays(S(),i)):null}).filter(Boolean).join(' · ')}
 function viewGuide(){
+  if(state.gtab==='quick'||state.gtab==='yoga') state.gtab='gym';
   var g=state.gtab, h='<div><div class="eyebrow">Reference</div><h1 class="title">Gym Guide</h1></div>';
-  h+='<div class="seg" role="group" aria-label="Guide section">'+[['gym','Gym'],['work','At work'],['other','Other'],['quick','Quick'],['yoga','Yoga']].map(function(t){return '<button data-act="gtab" data-v="'+t[0]+'" aria-pressed="'+(g===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
+  h+='<div class="seg" role="group" aria-label="Guide section">'+[['gym','Gym'],['work','At work'],['other','Other']].map(function(t){return '<button data-act="gtab" data-v="'+t[0]+'" aria-pressed="'+(g===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>';
   var keys=Object.keys(cfg.routines);
   if(g==='gym') h+=keys.map(function(k){return guideCard(cfg.routines[k].gym,false)}).join('')+'<p class="note"><b>'+esc(keys.map(function(k){var d=daysFor(k); return d?d+' '+cfg.routines[k].gym.name:''}).filter(Boolean).join(' · '))+'.</b> Leave 2–3 good reps in reserve on every set. Strength supports the running, so it should not leave you too sore to run.</p>';
   if(g==='work') h+=keys.filter(function(k){return cfg.routines[k].work&&cfg.routines[k].work.ex.length}).map(function(k){return guideCard(cfg.routines[k].work,true)}).join('')+'<p class="note">Needs one kettlebell, a pull-up bar or sturdy rail, and floor space. Swap the closest exercise if something is missing and keep the sets and reps. Exhausted after a 12.5-hour shift: 20–30 minutes or mobility only.</p>';
-  if(g==='yoga') h+=yogaView();
   if(g==='quick') h+='<p class="note"><b>Short on time or kit?</b> Pick any one of these. They are not part of the weekly plan, so use them whenever you need a fast session.</p>'+QUICK.map(quickCard).join('');
   if(g==='other'){
     ['run','long','walk'].forEach(function(k){var c=cfg.cardio[k], d=daysFor(k); if(!d) return;
@@ -1177,6 +1189,253 @@ function timersSetup(){
     +'<p class="sub">Tap a sound to hear it. The volume also sets the countdown voice. Sounds play while the app is open, and your phone\'s silent switch may mute them.</p></div>';
 }
 
+/* ---------- workouts: exercise library, ready-made workouts, build your own ---------- */
+// Each exercise: [id, name, default sets x reps, coaching cue, 1 = no weight to log]
+var LIB_CATS=[['kb','Kettlebell'],['cal','Calisthenics'],['gym','Gym lifting'],['mob','Mobility & stretching']];
+var LIB={
+ kb:[
+  ['kb-swing','Two-hand kettlebell swing','4 × 15','Hinge, not squat. Snap the hips; the bell floats to chest height.'],
+  ['kb-swing1','One-arm kettlebell swing','3 × 10 each arm','Same hinge as the two-hand swing. Keep the shoulder packed.'],
+  ['kb-goblet','Kettlebell goblet squat','3 × 10','Bell at the chest, elbows inside the knees.'],
+  ['kb-deadlift','Kettlebell deadlift','3 × 10','Bell between the feet, hips back, flat back, stand tall.'],
+  ['kb-rdl','Kettlebell Romanian deadlift','3 × 10','Soft knees, hips back, bell slides down the legs.'],
+  ['kb-row','Kettlebell single-arm row','3 × 10 each arm','Flat back, pull the bell to your hip.'],
+  ['kb-clean','Kettlebell clean','3 × 6 each arm','Hike, drive the hips, let the bell roll softly onto the forearm.'],
+  ['kb-press','Kettlebell overhead press','3 × 6 each arm','Ribs down, glutes tight, bicep by the ear.'],
+  ['kb-clean-press','Kettlebell clean and press','3 × 6 each arm','Clean to the rack, then press. Reset each rep.'],
+  ['kb-rack-squat','Kettlebell front-rack squat','3 × 8 each side','Bell in the rack, elbow tucked, chest tall.'],
+  ['kb-getup','Turkish get-up','3 each side','Slow. Eyes on the bell, arm locked out the whole way.'],
+  ['kb-snatch','Kettlebell snatch','3 × 5 each arm','Swing, pull high, punch through at the top.'],
+  ['kb-halo','Kettlebell halo','2 × 6 each way','Circle the bell close to your head, ribs down.'],
+  ['kb-suitcase','Kettlebell suitcase carry','3 × 30 m each side','Stay tall; do not lean towards the bell.'],
+  ['kb-farmer','Kettlebell farmer carry','3 × 30 m','A bell in each hand, shoulders back, short quick steps.'],
+  ['kb-twist','Kettlebell Russian twist','3 × 10 each side','Turn from the ribs, chest tall.'],
+  ['kb-floor-press','Kettlebell floor press','3 × 8 each arm','Elbow about 45° from your body, lower until it touches.'],
+  ['kb-lunge','Kettlebell reverse lunge','3 × 8 each leg','Bell at the chest, step back softly.'],
+  ['kb-gorilla','Kettlebell gorilla row','3 × 8 each arm','Two bells, wide stance, hinge, row one then the other.'],
+  ['kb-highpull','Kettlebell high pull','3 × 10','Swing, then pull the elbow high and back.']],
+ cal:[
+  ['cal-pushup','Push-up','3 × 8–15','Body in one line, chest towards the floor.',1],
+  ['cal-incline-pushup','Incline push-up','3 × 10','Hands on a bench or table: easier than the floor.',1],
+  ['cal-decline-pushup','Decline push-up','3 × 8','Feet on a bench for more shoulder work.',1],
+  ['cal-diamond-pushup','Diamond push-up','3 × 8','Hands close together to work the triceps.',1],
+  ['cal-pike','Pike push-up','3 × 8','Hips high, lower your head between your hands.',1],
+  ['cal-pullup','Pull-up','3 × 5–8','Dead hang, chin over the bar, no swinging.',1],
+  ['cal-chinup','Chin-up','3 × 5–8','Palms facing you, pull your chest to the bar.',1],
+  ['cal-inverted-row','Inverted row','3 × 8–12','Body straight, pull your chest to the bar or table.',1],
+  ['cal-dips','Dips','3 × 8–10','Shoulders down, lower to about 90° at the elbow.',1],
+  ['cal-squat','Air squat','3 × 15–20','Sit back and down, knees track over toes.',1],
+  ['cal-jump-squat','Jump squat','3 × 10','Land softly with bent knees.',1],
+  ['cal-lunge','Walking lunge','3 × 10 each leg','Long step, torso tall.',1],
+  ['cal-bulgarian','Bulgarian split squat','3 × 10 each leg','Back foot on a bench, drop straight down.',1],
+  ['cal-pistol','Pistol squat to a box','3 × 5 each leg','Sit to a box on one leg; lower the box as you get stronger.',1],
+  ['cal-glute-bridge','Glute bridge','3 × 15','Drive through the heels, squeeze at the top.',1],
+  ['cal-sl-bridge','Single-leg glute bridge','3 × 10 each leg','Hips level, drive through one heel.',1],
+  ['cal-plank','Plank','3 × 30–60 s','Ribs down, glutes on, one straight line.',1],
+  ['cal-side-plank','Side plank','3 × 30 s each side','Hips stacked, long line from head to heels.',1],
+  ['cal-hollow','Hollow body hold','3 × 20–30 s','Lower back pressed into the floor.',1],
+  ['cal-dead-bug','Dead bug','3 × 10 each side','Low back flat; lower the opposite arm and leg.',1],
+  ['cal-bird-dog','Bird dog','3 × 10 each side','Reach long, hips level.',1],
+  ['cal-mtn','Mountain climbers','3 × 30 s','Hips level, drive the knees to the chest.',1],
+  ['cal-burpee','Burpees','3 × 10','Squat, kick back to a plank, jump up. Step it out if needed.',1],
+  ['cal-knee-raise','Hanging knee raise','3 × 10','Hang still and lift the knees without swinging.',1],
+  ['cal-lsit','Tuck L-sit','3 × 15 s','Hands on the floor or bars, knees tucked, shoulders down.',1],
+  ['cal-wall-sit','Wall sit','2 × 45 s','Thighs parallel, knees over ankles.',1],
+  ['cal-calf','Single-leg calf raise','3 × 15 each leg','Full range, slow on the way down.',1]],
+ gym:[
+  ['gym-squat','Barbell back squat','4 × 6–8','Brace, sit between the hips, drive up through the whole foot.'],
+  ['gym-front-squat','Front squat','3 × 6–8','Elbows high, chest tall.'],
+  ['gym-deadlift','Deadlift','3 × 5','Bar over mid-foot, wedge in, push the floor away.'],
+  ['gym-trapbar','Trap-bar deadlift','3 × 5–6','Stand in the middle, chest up, push through the floor.'],
+  ['gym-rdl','Romanian deadlift','3 × 8','Soft knees, hips back, bar close, flat back.'],
+  ['gym-bench','Bench press','4 × 6–8','Shoulder blades pinched, feet planted, bar to the lower chest.'],
+  ['gym-incline-db','Incline dumbbell press','3 × 10','Bench at 30–45°, wrists over elbows.'],
+  ['gym-ohp','Overhead press','3 × 8','Glutes tight, press straight up, head through at the top.'],
+  ['gym-db-shoulder','Seated dumbbell shoulder press','3 × 10','Back on the bench, press up without arching.'],
+  ['gym-row','Barbell row','3 × 8','Hinge to about 45°, pull to the lower ribs.'],
+  ['gym-pulldown','Lat pulldown','3 × 8–10','Chest up, pull the bar to the top of your chest.'],
+  ['gym-cable-row','Seated cable row','3 × 10','Sit tall, pull to the belly, squeeze the shoulder blades.'],
+  ['gym-legpress','Leg press','3 × 10–12','Lower until the knees reach about 90°; do not lock out hard.'],
+  ['gym-legcurl','Leg curl','3 × 12','Slow on the way back.'],
+  ['gym-legext','Leg extension','3 × 12','Pause at the top.'],
+  ['gym-hipthrust','Hip thrust','3 × 10','Upper back on a bench, chin tucked, squeeze at the top.'],
+  ['gym-db-lunge','Dumbbell walking lunge','3 × 10 each leg','Dumbbells at your sides, torso upright.'],
+  ['gym-lateral','Lateral raise','3 × 12–15','Lead with the elbows, stop at shoulder height.'],
+  ['gym-facepull','Face pull','3 × 15','Rope to your forehead, elbows high.'],
+  ['gym-curl','Biceps curl','3 × 10','Elbows still at your sides.'],
+  ['gym-pushdown','Triceps pushdown','3 × 12','Elbows pinned, straighten fully.'],
+  ['gym-crunch','Cable crunch','3 × 15','Curl the ribs towards the hips; do not pull with the arms.'],
+  ['gym-calf','Standing calf raise','4 × 12–15','Full stretch at the bottom, pause at the top.'],
+  ['gym-farmer','Farmer carry','3 × 30 m','Heavy dumbbells, tall posture, short steps.']],
+ mob:[
+  ['mob-catcow','Cat-cow','10 slow','Move with your breath.',1],
+  ['mob-wgs',"World's greatest stretch",'5 each side','Lunge, elbow to the instep, then rotate and reach up.',1],
+  ['mob-hipflexor','Hip flexor stretch','45 s each side','Tuck the tailbone, shift the hips forward.',1],
+  ['mob-hamstring','Hamstring stretch','45 s each side','Hinge from the hips with a flat back.',1],
+  ['mob-calf','Calf stretch','45 s each side','Back heel down, lean into the wall.',1],
+  ['mob-quad','Standing quad stretch','45 s each side','Knees together, hips slightly forward.',1],
+  ['mob-fig4','Figure-4 glute stretch','45 s each side','Ankle over knee, pull the thigh in.',1],
+  ['mob-child',"Child's pose",'60 s','Sit back to your heels, breathe into your back.',1],
+  ['mob-downdog','Downward-facing dog','5 breaths','Long back; bend the knees as much as you need.',1],
+  ['mob-openbook','Open book (upper-back rotation)','8 each side','Lie on your side, knees stacked, open the top arm.',1],
+  ['mob-pigeon','Pigeon pose','60 s each side','Cushion under the hip if needed.',1],
+  ['mob-couch','Couch stretch','60 s each side','Back knee against a wall, squeeze the glute.',1],
+  ['mob-deepsquat','Deep squat hold','60 s','Heels down, elbows push the knees out.',1],
+  ['mob-9090','90/90 hip switch','8 each side','Sit tall, rotate both knees side to side.',1],
+  ['mob-dislocates','Band shoulder dislocates','2 × 10','Wide grip, straight arms over and back.',1],
+  ['mob-doorway','Doorway chest stretch','45 s','Forearms on the frame, lean through gently.',1],
+  ['mob-neck','Neck rolls','5 each way','Slow half circles, no forcing.',1],
+  ['mob-ankle','Ankle circles','10 each way','Big, slow circles.',1],
+  ['mob-foamroll','Foam roll legs','2 min each leg','Calves, quads and outer thighs. Slow passes.',1],
+  ['mob-supine-twist','Supine twist','45 s each side','Knees fall to one side, shoulders stay down.',1],
+  ['mob-legs-wall','Legs up the wall','3 min','Hips close to the wall, breathe slowly.',1],
+  ['mob-cobra','Cobra or sphinx','5 breaths','Lift the chest gently, hips stay down.',1]]
+};
+var LIBMAP={}; LIB_CATS.forEach(function(c){ LIB[c[0]].forEach(function(x){ LIBMAP[x[0]]={id:'L:'+x[0],n:x[1],sr:x[2],cue:x[3],nw:!!x[4],cat:c[0]} }) });
+function libEx(id,sr){ var x=LIBMAP[id]; return x?{id:x.id,n:x.n,sr:sr||x.sr,cue:x.cue,nw:x.nw}:null }
+
+// Ready-made workouts: x = [library id, sets x reps]
+var READY=[
+ {id:'kb-basics',cat:'kb',n:'Kettlebell basics',d:'20 min',e:'One kettlebell',i:'3 rounds, rest 60 s between rounds. Learn the hinge before you swing hard.',x:[['kb-deadlift','10'],['kb-swing','15'],['kb-goblet','10'],['kb-row','8 each arm'],['kb-halo','5 each way']]},
+ {id:'kb-full',cat:'kb',n:'Kettlebell full body',d:'30 min',e:'One kettlebell',i:'4 rounds, rest 75 s between rounds.',x:[['kb-clean-press','6 each arm'],['kb-goblet','10'],['kb-rdl','10'],['kb-row','10 each arm'],['kb-suitcase','30 m each side']]},
+ {id:'kb-emom',cat:'kb',n:'Swing EMOM',d:'15 min',e:'One kettlebell',i:'Every minute on the minute for 12 minutes: do the reps, then rest for the rest of that minute. Odd minutes swings, even minutes squats. Finish with a plank.',x:[['kb-swing','15 (odd minutes)'],['kb-goblet','10 (even minutes)'],['cal-plank','45 s to finish']]},
+ {id:'kb-getup',cat:'kb',n:'Get-up and carry strength',d:'25 min',e:'One kettlebell and some space',i:'Slow and controlled. Rest as long as you need between sets.',x:[['kb-getup','3 each side'],['kb-press','3 × 5 each arm'],['kb-rack-squat','3 × 8 each side'],['kb-suitcase','3 × 30 m each side']]},
+ {id:'cal-begin',cat:'cal',n:'Beginner bodyweight',d:'20 min',e:'No equipment',i:'3 rounds, rest 60 s between rounds.',x:[['cal-incline-pushup','10'],['cal-squat','15'],['cal-glute-bridge','15'],['cal-dead-bug','8 each side'],['cal-plank','30 s']]},
+ {id:'cal-pushpull',cat:'cal',n:'Push and pull',d:'30 min',e:'Pull-up bar or a sturdy table',i:'Rest 90 s between sets.',x:[['cal-pushup','4 × 8–12'],['cal-pullup','4 × 5–8'],['cal-pike','3 × 8'],['cal-inverted-row','3 × 10'],['cal-dips','3 × 8–10'],['cal-hollow','3 × 20 s']]},
+ {id:'cal-legs',cat:'cal',n:'Legs and core',d:'25 min',e:'A chair or bench',i:'Rest 60 s between sets. Good on a work swing.',x:[['cal-squat','3 × 20'],['cal-bulgarian','3 × 10 each leg'],['cal-sl-bridge','3 × 10 each leg'],['cal-wall-sit','2 × 45 s'],['cal-calf','3 × 15 each leg'],['cal-side-plank','2 × 30 s each side']]},
+ {id:'cal-core',cat:'cal',n:'Core blast',d:'15 min',e:'No equipment',i:'2 to 3 rounds, 30 s rest between moves.',x:[['cal-plank','45 s'],['cal-side-plank','30 s each side'],['cal-dead-bug','10 each side'],['cal-bird-dog','10 each side'],['cal-mtn','30 s'],['cal-hollow','20 s']]},
+ {id:'gym-push',cat:'gym',n:'Push day',d:'50 min',e:'Barbell, dumbbells, cable',i:'Leave 2–3 reps in reserve. Rest 2 min on the big lifts.',x:[['gym-bench','4 × 6–8'],['gym-ohp','3 × 8'],['gym-incline-db','3 × 10'],['gym-lateral','3 × 12–15'],['gym-pushdown','3 × 12']]},
+ {id:'gym-pull',cat:'gym',n:'Pull day',d:'50 min',e:'Barbell, cable, pulldown',i:'Leave 2–3 reps in reserve.',x:[['gym-deadlift','3 × 5'],['gym-pulldown','3 × 8–10'],['gym-row','3 × 8'],['gym-cable-row','3 × 10'],['gym-facepull','3 × 15'],['gym-curl','3 × 10']]},
+ {id:'gym-legs',cat:'gym',n:'Leg day',d:'55 min',e:'Squat rack, leg machines',i:'Rest 2–3 min on squats, 90 s on the rest.',x:[['gym-squat','4 × 6–8'],['gym-rdl','3 × 8'],['gym-legpress','3 × 10–12'],['gym-legcurl','3 × 12'],['gym-hipthrust','3 × 10'],['gym-calf','4 × 12–15']]},
+ {id:'gym-full',cat:'gym',n:'Full body strength',d:'45 min',e:'Barbell, dumbbells',i:'Heavier sets of 5. Rest 2–3 min between sets.',x:[['gym-squat','3 × 5'],['gym-bench','3 × 5'],['gym-row','3 × 8'],['gym-ohp','2 × 8'],['gym-farmer','3 × 30 m']]},
+ {id:'mob-morning',cat:'mob',n:'Morning mobility',d:'10 min',e:'A mat',i:'One slow round. Move only as far as feels good.',x:[['mob-catcow','10'],['mob-wgs','5 each side'],['mob-openbook','8 each side'],['mob-deepsquat','60 s'],['mob-downdog','5 breaths'],['mob-ankle','10 each way']]},
+ {id:'mob-postrun',cat:'mob',n:'After a run',d:'12 min',e:'A wall',i:'Hold each stretch and breathe slowly. A mild pull, never pain.',x:[['mob-calf','45 s each side'],['mob-hamstring','45 s each side'],['mob-hipflexor','45 s each side'],['mob-quad','45 s each side'],['mob-fig4','45 s each side'],['mob-child','60 s']]},
+ {id:'mob-hips',cat:'mob',n:'Hips and lower back',d:'15 min',e:'A mat and a wall',i:'Longer holds for tight hips and a stiff lower back.',x:[['mob-9090','8 each side'],['mob-pigeon','60 s each side'],['mob-couch','60 s each side'],['mob-supine-twist','45 s each side'],['cal-glute-bridge','2 × 12'],['mob-child','60 s']]},
+ {id:'mob-shift',cat:'mob',n:'After a long shift',d:'10 min',e:'No equipment',i:'For tired legs and a stiff back after a 12.5-hour shift. Gentle only.',x:[['mob-neck','5 each way'],['mob-doorway','45 s'],['mob-openbook','6 each side'],['mob-catcow','8'],['mob-legs-wall','3 min'],['mob-supine-twist','45 s each side']]}
+];
+var WCATS=LIB_CATS.concat([['quick','Quick sessions'],['yoga','Yoga']]);
+function wcatLabel(c){ var x=WCATS.filter(function(y){return y[0]===c})[0]; return x?x[1]:'My workout' }
+function slugify(t){ return String(t).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') }
+// Every workout in one shape: {src, id, cat, n, d, e, i, ex:[{id,n,sr,cue,nw}], key, c}
+function allReady(){
+  var a=READY.map(function(r){ return {src:'ready',id:r.id,cat:r.cat,n:r.n,d:r.d,e:r.e,i:r.i,key:'r:'+r.id,c:wcatLabel(r.cat),
+    ex:r.x.map(function(x){return libEx(x[0],x[1])}).filter(Boolean)} });
+  QUICK.forEach(function(q){ a.push({src:'ready',id:'q-'+slugify(q.n),cat:'quick',n:q.n.replace(/^\d+\.\s*/,''),d:q.d,e:q.e,i:q.i,key:'q:'+q.n,c:'Quick',
+    ex:q.x.map(function(x){return {id:'n:'+slugify(x[0]),n:x[0],sr:x[1],cue:'',nw:true}})}) });
+  YOGA.forEach(function(y){ a.push({src:'ready',id:'y-'+slugify(y.n),cat:'yoga',lv:y.lv,n:y.n,d:y.d,e:y.e,i:y.lv+'. '+y.i,key:'y:'+y.n,c:'Yoga',
+    ex:y.x.map(function(x){return {id:'n:'+slugify(x[0]),n:x[0],sr:x[1],cue:'',nw:true}})}) });
+  return a;
+}
+function myWorkouts(){ return (cfg.myWorkouts||[]).map(function(w){ return {src:'mine',id:w.id,cat:'mine',n:w.name,d:w.d||'',e:'',i:'',key:'m:'+w.id,c:'My workout',ex:w.ex||[]} }) }
+function findWorkout(src,id){ return (src==='mine'?myWorkouts():allReady()).filter(function(w){return w.id===id})[0] }
+
+function wCard(w){
+  return '<button class="wcard" data-act="wo-open" data-src="'+w.src+'" data-id="'+esc(w.id)+'"><span class="eyebrow">'+esc(w.c)+(w.d?' · '+esc(w.d):'')+(xHas(TODAY,w.key)?' · done today':'')+'</span><b>'+esc(w.n)+'</b>'
+    +'<span class="sub">'+esc(w.ex.slice(0,4).map(function(e){return e.n}).join(', '))+(w.ex.length>4?' and '+(w.ex.length-4)+' more':'')+'</span></button>';
+}
+function viewWorkouts(){
+  if(state.wb) return viewBuilder();
+  if(state.wo){ var w=findWorkout(state.wo.src,state.wo.id); if(w) return woDetail(w); state.wo=null }
+  var t=state.wtab||'ready', h='<div><div class="eyebrow">Train any day</div><h1 class="title">Workouts</h1></div>';
+  h+='<div class="seg" role="group" aria-label="Workouts section">'+[['ready','Ready-made'],['mine','My workouts'],['k14','14-Day']].map(function(x){return '<button data-act="wtab" data-v="'+x[0]+'" aria-pressed="'+(t===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
+  if(t==='k14') return h+view14();
+  if(t==='mine'){
+    var mine=myWorkouts();
+    h+='<button class="btnp primary" data-act="wb-new">+ Build a workout</button>';
+    h+=mine.length?'<div class="list">'+mine.map(wCard).join('')+'</div>'
+      :'<p class="note">You have not built a workout yet. Tap <b>Build a workout</b> and pick exercises from the kettlebell, calisthenics, gym and mobility lists. You can also open any ready-made workout and tap <b>Copy and change it</b>.</p>';
+    return h;
+  }
+  var c=state.wcat||'all', all=allReady(), list=c==='all'?all:all.filter(function(w){return w.cat===c});
+  h+='<div class="chips" role="group" aria-label="Type of workout">'+[['all','All']].concat(WCATS).map(function(x){var n=x[0]==='all'?all.length:all.filter(function(w){return w.cat===x[0]}).length;
+    return '<button class="btnp sm" data-act="wcat" data-v="'+x[0]+'" aria-pressed="'+(c===x[0])+'">'+esc(x[1])+' <span class="ct">'+n+'</span></button>'}).join('')+'</div>';
+  h+='<div class="list">'+list.map(wCard).join('')+'</div>';
+  h+='<p class="note">Not part of your weekly plan, so use them whenever you like. Open one to tick it off as you go, or add it to your plan.</p>';
+  return h;
+}
+function woDetail(w){
+  var l=L(TODAY), on=xHas(TODAY,w.key), mins=parseInt(w.d,10)||0;
+  var h='<button class="linkbtn" data-act="wo-back">‹ All workouts</button>';
+  h+='<div><div class="eyebrow">'+esc(w.c)+(w.d?' · '+esc(w.d):'')+'</div><h1 class="title">'+esc(w.n)+'</h1>'+(w.e?'<p class="sub"><b>Needs:</b> '+esc(w.e)+'</p>':'')+'</div>';
+  if(w.i) h+='<p class="note">'+esc(w.i)+'</p>';
+  h+='<div class="btnrow"><button class="btnp xdone'+(on?'':' primary')+'" data-act="wo-done" data-k="'+esc(w.key)+'" data-n="'+esc(w.n)+'" data-c="'+esc(w.c)+'" data-m="'+mins+'" aria-pressed="'+on+'">'+(on?'✓ Done today':'Mark done today')+'</button>'
+    +(w.src==='mine'?'<button class="btnp" data-act="wo-edit">Change it</button>':'<button class="btnp" data-act="wo-copy">Copy and change it</button>')
+    +'<button class="btnp" data-act="wo-plan">Add to my plan</button>'+(w.src==='mine'?'<button class="btnp danger" data-act="wo-del">Delete</button>':'')+'</div>';
+  if(state.woDel) h+='<p class="note">Delete <b>'+esc(w.n)+'</b>? Anything you logged stays in your history. <span class="btnrow" style="margin-top:8px"><button class="btnp danger sm" data-act="wo-del-yes">Delete</button><button class="btnp sm" data-act="wo-del-no">Keep it</button></span></p>';
+  h+='<h3>Today · tick off as you go</h3><div class="list">'+w.ex.map(function(e){return exRow(e,l,TODAY)}).join('')+'</div>';
+  return h;
+}
+function addWorkoutToPlan(w){
+  var k=newKey(), ex=w.ex.map(function(e){return clone(e)});
+  cfg.routines[k]={gym:{name:w.n,dur:w.d||'30–45 min',ex:ex},work:{name:w.n+' (at work)',dur:w.d||'30 min',ex:[]}};
+  saveCfg(); toast('Added to your plan. Put it on a day in Plan → Week.');
+}
+/* build your own */
+function viewBuilder(){
+  var b=state.wb, c=state.wbcat||'kb';
+  var h='<button class="linkbtn" data-act="wb-cancel">‹ Cancel</button><div><div class="eyebrow">Build your own</div><h1 class="title">'+(b.id?'Change workout':'New workout')+'</h1></div>';
+  h+='<div class="panel"><div class="fields"><div class="field"><label for="wb-name">Name</label><input id="wb-name" data-wb="name" value="'+esc(b.name)+'" placeholder="e.g. Hotel room session"></div>'
+    +'<div class="field"><label for="wb-d">How long</label><input id="wb-d" data-wb="d" value="'+esc(b.d)+'" placeholder="30 min"></div></div></div>';
+  h+='<h3>Your exercises <span class="ct">'+b.ex.length+'</span></h3>';
+  h+=b.ex.length?'<div class="list">'+b.ex.map(function(x,i){return '<div class="edrow"><div class="top"><span class="ex-name">'+esc(x.n)+'</span><div class="tools">'
+      +'<button data-act="wb-up" data-i="'+i+'" aria-label="Move up"'+(i===0?' disabled':'')+'>↑</button><button data-act="wb-down" data-i="'+i+'" aria-label="Move down"'+(i===b.ex.length-1?' disabled':'')+'>↓</button><button data-act="wb-del" data-i="'+i+'" aria-label="Remove">✕</button></div></div>'
+      +'<div class="field"><label for="wb-sr-'+i+'">Sets × reps</label><input id="wb-sr-'+i+'" data-wbx="sr" data-i="'+i+'" value="'+esc(x.sr)+'"></div></div>'}).join('')+'</div>'
+    :'<p class="note">Nothing added yet. Pick exercises from the list below.</p>';
+  h+='<div class="btnrow"><button class="btnp primary" data-act="wb-save">Save workout</button><button class="btnp" data-act="wb-cancel">Cancel</button></div><p class="sub" id="wb-msg" role="status"></p>';
+  h+='<div class="panel"><h2>Add exercises</h2><div class="chips" role="group" aria-label="Exercise type">'+LIB_CATS.map(function(x){return '<button class="btnp sm" data-act="wb-cat" data-v="'+x[0]+'" aria-pressed="'+(c===x[0])+'">'+esc(x[1])+'</button>'}).join('')+'</div>'
+    +'<div class="field"><label for="wb-q">Search all exercises</label><input id="wb-q" type="search" value="'+esc(state.wbq||'')+'" placeholder="e.g. squat, plank, stretch" autocomplete="off"></div>'
+    +'<div class="list" id="wb-lib">'+libRows()+'</div></div>';
+  return h;
+}
+function libRows(){
+  var q=(state.wbq||'').trim().toLowerCase(), c=state.wbcat||'kb', have={};
+  state.wb.ex.forEach(function(x){have[x.id]=1});
+  var rows=Object.keys(LIBMAP).map(function(k){return LIBMAP[k]}).filter(function(x){ return q?(x.n.toLowerCase().indexOf(q)>-1||x.cue.toLowerCase().indexOf(q)>-1):x.cat===c });
+  if(!rows.length) return '<p class="note">No exercises match "'+esc(q)+'".</p>';
+  return rows.map(function(x){ var got=have[x.id];
+    return '<div class="librow"><div><div class="ex-name">'+esc(x.n)+'</div><div class="ex-cue">'+esc(x.sr)+(q?' · '+esc(wcatLabel(x.cat)):'')+'</div></div>'
+      +'<button class="btnp sm'+(got?'':' primary')+'" data-act="wb-add" data-lib="'+esc(x.id.slice(2))+'"'+(got?' disabled':'')+'>'+(got?'Added':'+ Add')+'</button></div>' }).join('');
+}
+function startBuilder(src){ state.wb=src?{id:src.id||null,name:src.name||'',d:src.d||'',ex:src.ex.map(function(e){return clone(e)})}:{id:null,name:'',d:'',ex:[]}; state.wo=null; state.wbq=''; render(); window.scrollTo(0,0) }
+function saveBuilder(){
+  var b=state.wb, msg=document.getElementById('wb-msg');
+  b.name=(b.name||'').trim(); b.ex=b.ex.filter(function(x){return x.n});
+  if(!b.name){ if(msg) msg.textContent='Give your workout a name first.'; var n=document.getElementById('wb-name'); if(n) n.focus(); return }
+  if(!b.ex.length){ if(msg) msg.textContent='Add at least one exercise from the list below.'; return }
+  var list=(cfg.myWorkouts||[]).slice(), id=b.id||('w'+Date.now().toString(36)), rec={id:id,name:b.name,d:(b.d||'').trim(),ex:b.ex};
+  var i=list.map(function(w){return w.id}).indexOf(id); if(i>-1) list[i]=rec; else list.push(rec);
+  cfg.myWorkouts=list; saveCfg(); state.wb=null; state.wtab='mine'; state.wo={src:'mine',id:id}; render(); window.scrollTo(0,0); toast('Workout saved');
+}
+function workoutClick(a,b){
+  if(a==='wtab'){ state.wtab=b.dataset.v; render(); return true }
+  if(a==='wcat'){ state.wcat=b.dataset.v; render(); return true }
+  if(a==='wo-open'){ state.wo={src:b.dataset.src,id:b.dataset.id}; state.woDel=false; render(); window.scrollTo(0,0); return true }
+  if(a==='wo-back'){ state.wo=null; state.woDel=false; render(); return true }
+  var w=state.wo&&findWorkout(state.wo.src,state.wo.id);
+  if(a==='wo-done'){ var k=b.dataset.k; if(xHas(TODAY,k)) xSet(TODAY,k,null); else xSet(TODAY,k,{k:k,n:b.dataset.n,c:b.dataset.c,m:+b.dataset.m||0}); render(); return true }
+  if(a==='wo-copy'&&w){ startBuilder({name:w.n+' (my version)',d:w.d,ex:w.ex}); return true }
+  if(a==='wo-edit'&&w){ var m=(cfg.myWorkouts||[]).filter(function(x){return x.id===w.id})[0]; if(m) startBuilder(m); return true }
+  if(a==='wo-plan'&&w){ addWorkoutToPlan(w); return true }
+  if(a==='wo-del'){ state.woDel=true; render(); return true }
+  if(a==='wo-del-no'){ state.woDel=false; render(); return true }
+  if(a==='wo-del-yes'&&w){ cfg.myWorkouts=(cfg.myWorkouts||[]).filter(function(x){return x.id!==w.id}); saveCfg(); state.wo=null; state.woDel=false; render(); toast('Workout deleted'); return true }
+  if(a==='wb-new'){ startBuilder(null); return true }
+  if(a==='wb-cancel'){ state.wb=null; render(); return true }
+  if(a==='wb-save'){ saveBuilder(); return true }
+  if(a==='wb-cat'){ state.wbcat=b.dataset.v; state.wbq=''; render(); return true }
+  if(a==='wb-add'){ var x=libEx(b.dataset.lib); if(x){ state.wb.ex.push(x); render(); toast(x.n+' added') } return true }
+  if(a==='wb-del'){ state.wb.ex.splice(+b.dataset.i,1); render(); return true }
+  if(a==='wb-up'||a==='wb-down'){ var i=+b.dataset.i, j=a==='wb-up'?i-1:i+1, xs=state.wb.ex, t=xs[i]; xs[i]=xs[j]; xs[j]=t; render(); return true }
+  return false;
+}
+function workoutInput(el){
+  var ds=el.dataset||{};
+  if(ds.wb&&state.wb){ state.wb[ds.wb]=el.value; return true }
+  if(ds.wbx&&state.wb){ state.wb.ex[+ds.i][ds.wbx]=el.value; return true }
+  if(el.id==='wb-q'&&state.wb){ state.wbq=el.value; var box=document.getElementById('wb-lib'); if(box){ box.innerHTML=libRows(); addHow() } return true }
+  return false;
+}
+
 /* ---------- backup ---------- */
 var dlCap=null;
 try{ if(window.claude&&window.claude.use) window.claude.use('downloads').then(function(d){dlCap=d||null},function(){}) }catch(e){}
@@ -1224,11 +1483,11 @@ function importFile(f){
 }
 
 /* ---------- render + events ---------- */
-var TABS=[['today','Today'],['week','Week'],['guide','Guide'],['plan','Plan'],['progress','Stats'],['k14','14-Day'],['setup','Setup']];
+var TABS=[['today','Today'],['week','Week'],['guide','Guide'],['plan','Plan'],['progress','Stats'],['workouts','Workouts'],['setup','Setup']];
 var TAB_IDS=TABS.map(function(t){return t[0]});
 function render(){
   var app=document.getElementById('app'), t=state.tab, sel=state.sel;
-  var body=t==='week'?viewWeek():t==='guide'?viewGuide():t==='plan'?viewPlan():t==='progress'?viewProgress():t==='k14'?view14():t==='setup'?viewSetup():viewToday();
+  var body=t==='week'?viewWeek():t==='guide'?viewGuide():t==='plan'?viewPlan():t==='progress'?viewProgress():t==='workouts'?viewWorkouts():t==='setup'?viewSetup():viewToday();
   var p=plan(sel), workMode=t==='today'&&p.weights&&modeOf(p,L(sel))==='work';
   app.className='app'+(workMode||(t==='plan'&&state.edit&&state.edit.side==='work')?' is-work':'');
   var tmr=tmGet(), pill=(tmr.start&&t!=='today')?'<button class="chip tpill" id="tm-pill" data-act="tm-open">⏱ '+clock(tmElapsed(tmr))+'</button>':'';
@@ -1240,7 +1499,7 @@ function render(){
 var toastT=null;
 function toast(msg){var el=document.getElementById('toast'); el.textContent=msg; el.hidden=false; clearTimeout(toastT); toastT=setTimeout(function(){el.hidden=true},2200)}
 function go(tab){ if(location.hash==='#'+tab){state.tab=tab;render()} else location.hash=tab }
-function route(){var h=location.hash.slice(1); state.tab=TAB_IDS.indexOf(h)>-1?h:'today'; render(); window.scrollTo(0,0)}
+function route(){var h=location.hash.slice(1); if(h==='k14'){h='workouts'; state.wtab='k14'; state.wo=null; state.wb=null} state.tab=TAB_IDS.indexOf(h)>-1?h:'today'; render(); window.scrollTo(0,0)}
 function newId(){return 'x'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
 function newKey(){var abc='ABCDEFGHIJKLMNOPQRSTUVWXYZ'; for(var i=0;i<abc.length;i++) if(!cfg.routines[abc[i]]) return abc[i]; return 'R'+Date.now().toString(36).toUpperCase()}
 function lines(id){return document.getElementById(id).value.split('\n').map(function(s){return s.trim()}).filter(Boolean)}
@@ -1249,7 +1508,8 @@ var app=document.getElementById('app');
 app.addEventListener('click',function(ev){
   unlockAudio();
   var b=ev.target.closest('[data-act]'); if(!b||b.disabled) return; var a=b.dataset.act, date=state.sel, e=state.edit;
-  if(a==='chk'){var lg=W(date); lg.ex=lg.ex||{}; var s=lg.ex[b.dataset.id]=lg.ex[b.dataset.id]||{}; s.d=!s.d; touch(date); render(); if(s.d&&b.dataset.id.charAt(0)!=='r'&&cfg.autoRest!==false) restStart(restSecs())}
+  if(workoutClick(a,b)) return;
+  if(a==='chk'){date=b.dataset.date||date; var lg=W(date); lg.ex=lg.ex||{}; var s=lg.ex[b.dataset.id]=lg.ex[b.dataset.id]||{}; s.d=!s.d; touch(date); render(); if(s.d&&b.dataset.id.charAt(0)!=='r'&&cfg.autoRest!==false) restStart(restSecs())}
   else if(a==='tm-start') tmStart();
   else if(a==='tm-pause') tmPause();
   else if(a==='tm-finish') tmFinish();
@@ -1317,7 +1577,8 @@ app.addEventListener('input',function(ev){
   if(ds.ed&&state.edit){state.edit.draft[ds.ed]=el.value; return}
   if(ds.ex&&state.edit){var x=state.edit.draft.ex[+ds.i]; if(ds.ex==='w') x.nw=!el.checked; else x[ds.ex]=el.value; return}
   if(ds.color){var t=currentColors(); t[ds.color]=el.value; cfg.theme=t; cfg.preset='custom'; applyTheme(); saveCfg(); return}
-  var a=ds.act; if(!a) return; var date=state.sel, l=W(date);
+  if(workoutInput(el)) return;
+  var a=ds.act; if(!a) return; var date=ds.date||state.sel, l=W(date);
   if(a==='w'){l.ex=l.ex||{}; var s=l.ex[ds.id]=l.ex[ds.id]||{}; s.w=el.value.trim(); if(!s.w&&!s.d) delete l.ex[ds.id]}
   else if(a==='min') l.minutes=el.value.trim();
   else if(a==='km') l.km=el.value.trim();
