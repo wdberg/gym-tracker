@@ -17,7 +17,7 @@
 <body>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"><!-- loaded without holding up the app, which matters on a weak signal -->
 <style>
 /* Layout: phone-first single column. One session per screen, bottom tab bar, big tap targets for use between sets.
    Concrete greys with a cool bias; signal orange for gym days, teal for at-work days.
@@ -1975,8 +1975,15 @@ document.getElementById('restbar').addEventListener('click',function(ev){var b=e
 window.addEventListener('hashchange',route);
 
 /* ---------- auto update ---------- */
-var swReg=null, newWorker=null;
-function applyUpdate(){ if(newWorker&&!typing()) newWorker.postMessage('SKIP_WAITING') }
+var swReg=null, newWorker=null, reloadDue=false;
+// Updating reloads the page, so wait while something is half-written, or a rest is running (a reload would mute its sound).
+function applyUpdate(){
+  if((!newWorker&&!reloadDue)||typing()||editing()||state.edit||state.wb||rest.end) return;
+  if(!reloadDue){newWorker.postMessage('SKIP_WAITING'); return}
+  reloadDue=false; var at={}; PLACE.forEach(function(k){at[k]=state[k]});
+  try{sessionStorage.setItem('gt-updated',JSON.stringify(at))}catch(e){} location.reload();
+}
+var PLACE=['sel','ptab','gtab','wtab','wcat','wo']; // where you were, to come back to after an update
 function checkUpdate(manual){
   if(!swReg) return;
   swReg.update().then(function(){ if(manual&&!swReg.installing&&!swReg.waiting) toast('You have the latest version ('+APP_VERSION+')') },function(){ if(manual) toast('Could not check. Are you online?') });
@@ -1992,12 +1999,13 @@ try{
       document.addEventListener('visibilitychange',function(){ if(!document.hidden) reg.update().catch(function(){}) });
       setInterval(function(){reg.update().catch(function(){})},30*60*1000);
       document.addEventListener('focusout',function(){ setTimeout(applyUpdate,300) });
+      setInterval(applyUpdate,5000);
     }).catch(function(){});
-    var reloading=false, hadController=!!navigator.serviceWorker.controller;
+    var hadController=!!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange',function(){
       if(!hadController){hadController=true; return} // first install, nothing to update
-      if(reloading) return; reloading=true; try{sessionStorage.setItem('gt-updated','1')}catch(e){} location.reload() });
-    try{ if(sessionStorage.getItem('gt-updated')){sessionStorage.removeItem('gt-updated'); setTimeout(function(){toast('Updated to version '+APP_VERSION)},400)} }catch(e){}
+      reloadDue=true; applyUpdate() });
+    try{ var at=JSON.parse(sessionStorage.getItem('gt-updated')||'null'); if(at){sessionStorage.removeItem('gt-updated'); PLACE.forEach(function(k){if(at[k]) state[k]=at[k]}); state.sel=clamp(state.sel); setTimeout(function(){toast('Updated to version '+APP_VERSION)},400)} }catch(e){}
   }
 }catch(e){}
 
