@@ -247,7 +247,7 @@ nav.tabs a[aria-current="page"]{color:var(--ink); background:var(--surface2); bo
 <script>
 (function(){
 'use strict';
-var APP_VERSION='2.20.0';
+var APP_VERSION='2.21.0';
 
 /* ---------- dates ---------- */
 function pad(n){return String(n).padStart(2,'0')}
@@ -696,10 +696,24 @@ function lastW(id,date){
   for(var i=0;i<ds.length;i++){var e=state.logs[ds[i]].ex&&state.logs[ds[i]].ex[id]; if(e&&e.w) return e.w}
   return '';
 }
-function exRow(e,l,date){
+// The rest timer is for strength moves, not stretches, yoga, runs, rides or drills. Library moves go by their section,
+// and anything else by its name.
+var NO_REST=/^(cf-bike|cf-run400|cf-du|cf-su|hx-run|hx-ski|hx-row|hx-rox|cal-jumping-jack)$/, HIKE_REST=/toe raises|band/i;
+var NOT_LIFT=/^minute \d|\b(stretch\w*|yoga|pose|mobility|foam roll\w*|warm[- ]?up|cool[- ]?down|runs?|running|jog\w*|sprints?|walks?|walking|hikes?|hiking|treadmill|bike|biking|cycling|ride|riding|spin|swim\w*|elliptical|cross[- ]?trainer|rower|rowing machine|ski ?erg|skipping|stair (climb|machine|run)\w*|breathing|breaths?|meditat\w*)\b/i;
+var softNames=null; // stretches and yoga poses
+function isLift(e){
+  var x=LIBMAP[String(e.id).replace(/^L:/,'')];
+  if(x) return x.cat==='hike'?!x.nw||HIKE_REST.test(x.n):/^(kb|cal|gym|cf|hyrox)$/.test(x.cat)&&!NO_REST.test(String(e.id).slice(2));
+  if(!softNames){ softNames={};
+    YOGA.forEach(function(y){y.x.forEach(function(m){softNames[m[0].toLowerCase()]=1})}); QUICK.forEach(function(q){q.x.forEach(function(m){delete softNames[m[0].toLowerCase()]})}); // side plank is both
+    LIB.mob.forEach(function(m){softNames[m[1].toLowerCase()]=1});
+  }
+  return !softNames[String(e.n).trim().toLowerCase()]&&!NOT_LIFT.test(String(e.n).replace(/\b(farmer'?s?|waiter'?s?|suitcase|wall|crab|bear|duck|monster|band|sled) walks?\b|\bwalking lunges?\b/gi,''));
+}
+function exRow(e,l,date,noRest){
   var s=(l.ex&&l.ex[e.id])||{}, last=e.nw?'':lastW(e.id,date);
   var wt=e.nw?'':'<div class="wt"><div class="wrap"><input id="w-'+esc(e.id)+'" data-act="w" data-id="'+esc(e.id)+'" data-date="'+date+'" inputmode="decimal" autocomplete="off" value="'+esc(s.w||'')+'" placeholder="'+esc(last||'kg')+'" aria-label="Weight in kg for '+esc(e.n)+'"><span>kg</span></div><small>'+(last?'last '+esc(last)+' kg':'')+'</small></div>';
-  return '<div class="ex'+(s.d?' is-done':'')+'"><button class="chk" data-act="chk" data-id="'+esc(e.id)+'" data-date="'+date+'" aria-pressed="'+!!s.d+'" aria-label="Mark '+esc(e.n)+' done"></button>'
+  return '<div class="ex'+(s.d?' is-done':'')+'"><button class="chk" data-act="chk"'+(!noRest&&isLift(e)?' data-lift="1"':'')+' data-id="'+esc(e.id)+'" data-date="'+date+'" aria-pressed="'+!!s.d+'" aria-label="Mark '+esc(e.n)+' done"></button>'
    +'<div><div class="ex-name">'+esc(e.n)+'</div><div class="ex-sr">'+esc(e.sr)+'</div>'+(e.cue?'<div class="ex-cue">'+esc(e.cue)+'</div>':'')+'</div>'+wt+'</div>';
 }
 function viewToday(){
@@ -813,16 +827,18 @@ function viewPlan(){
   return h;
 }
 
+// A planned rest day that was not trained on: it neither breaks the streak nor counts against consistency
+function restDay(d){var s=L(d).status; return s!=='done'&&s!=='short'&&plan(d).type==='rest'}
 function viewProgress(){
   var done=0,short=0,skip=0,mins=0,km=0,cons=0,den=0, NM=names(), N=DAYS();
   for(var i=0;i<N;i++){
     var d=addDays(S(),i), l=L(d);
     if(l.status==='done')done++; else if(l.status==='short')short++; else if(l.status==='skip')skip++;
     mins+=parseFloat(l.minutes)||0; km+=parseFloat(String(l.km||'').replace(',','.'))||0;
-    if(d<TODAY||l.status){den++; if(l.status==='done'||l.status==='short')cons++}
+    if((d<TODAY||l.status)&&!restDay(d)){den++; if(l.status==='done'||l.status==='short')cons++}
   }
   var streak=0, d0=L(TODAY).status?TODAY:addDays(TODAY,-1);
-  while(d0>=S()&&d0<=E()&&(L(d0).status==='done'||L(d0).status==='short')){streak++; d0=addDays(d0,-1)}
+  while(d0>=S()&&d0<=E()&&(L(d0).status==='done'||L(d0).status==='short'||restDay(d0))){if(!restDay(d0)) streak++; d0=addDays(d0,-1)}
   var exs=xAll(), pct=den?Math.round(cons/den*100)+'%':'–';
   var h='<div><div class="eyebrow">'+esc(dShort(S())+' – '+dShort(E()))+'</div><h1 class="title">Progress</h1></div>';
   h+='<div class="stats"><div class="stat"><b>'+(done+short)+'</b><span>sessions logged of '+N+'</span></div><div class="stat"><b>'+pct+'</b><span>consistency so far</span></div><div class="stat"><b>'+streak+'</b><span>day streak</span></div><div class="stat"><b>'+Math.round((mins+exs.m)/60*10)/10+'</b><span>hours trained</span></div><div class="stat"><b>'+(Math.round(km*10)/10)+'</b><span>km logged</span></div><div class="stat"><b>'+exs.n+'</b><span>extra sessions</span></div></div>';
@@ -1487,8 +1503,9 @@ function tmFinish(){
   var t=tmGet(), ms=tmElapsed(t), d=t.date||state.sel;
   if(ms<1000){tmReset(); return}
   if(ms>TM_MAX){state.sel=clamp(d); tmReset(); toast('The timer was left on for '+Math.round(ms/3600000)+' hours, so no time was logged. Type the minutes below.',6000); return}
-  var l=W(d); l.minutes=String(Math.max(1,Math.round(ms/60000))); touch(d);
-  lsS(TM_LS,{}); wakeOff(); restStop(); render(); toast('Logged '+l.minutes+' min on '+dShort(d));
+  var l=W(d), m=Math.max(1,Math.round(ms/60000)), was=parseFloat(String(l.minutes||'').replace(',','.'))||0; // a second session that day is added on
+  l.minutes=String(Math.round((was+m)*10)/10); touch(d);
+  lsS(TM_LS,{}); wakeOff(); restStop(); render(); toast(was?'Added '+m+' min. '+dShort(d)+' now has '+l.minutes+' min.':'Logged '+m+' min on '+dShort(d));
 }
 function timerPanel(date){
   var t=tmGet(), on=!!t.start, act=tmActive(t), other=act&&t.date&&t.date!==date;
@@ -1497,7 +1514,7 @@ function timerPanel(date){
      +'<button class="btnp primary" data-act="tm-finish">Finish &amp; log</button>'+(on?'':'<button class="btnp" data-act="tm-reset">Reset</button>');
   var r=restSecs(), opts=[60,90,120]; if(opts.indexOf(r)<0) opts.unshift(r);
   return '<div class="panel"><div class="timer"><div><h3>Workout timer</h3><div class="clock" id="tm-clock">'+clock(tmElapsed(t))+'</div>'
-    +'<small>'+(other?'Started '+esc(dShort(t.date))+'. Finish logs the time to that day.':!act?'Finish fills in your minutes below.':on?'Running. The screen stays on.':'Paused')+'</small></div>'
+    +'<small>'+(other?'Started '+esc(dShort(t.date))+'. Finish logs the time to that day.':!act?(L(date).minutes?'Finish adds to your minutes below.':'Finish fills in your minutes below.'):on?'Running. The screen stays on.':'Paused')+'</small></div>'
     +'<div class="btnrow">'+btns+'</div></div>'
     +'<div class="restquick"><span class="lbl">Rest</span>'+opts.map(function(x){return '<button class="btnp sm" data-act="rest" data-s="'+x+'">'+(x%60?x+'s':(x/60)+' min')+'</button>'}).join('')+'</div></div>';
 }
@@ -1615,7 +1632,7 @@ function timersSetup(){
   var r=restSecs();
   return '<div class="panel"><h2>Timers</h2><div class="field"><span class="lbl">Default rest between sets</span><div class="btnrow">'
     +[30,45,60,90,120,180].map(function(x){return '<button class="btnp sm'+(x===r?' primary':'')+'" data-act="set-rest" data-s="'+x+'" aria-pressed="'+(x===r)+'">'+(x%60?x+'s':(x/60)+' min')+'</button>'}).join('')+'</div></div>'
-    +'<label class="check"><input type="checkbox" id="set-autorest"'+(cfg.autoRest!==false?' checked':'')+'> Start the rest timer when I tick off an exercise</label>'
+    +'<label class="check"><input type="checkbox" id="set-autorest"'+(cfg.autoRest!==false?' checked':'')+'> Start the rest timer when I tick off a strength exercise</label>'
     +'<label class="check"><input type="checkbox" id="set-countdown"'+(countdownOn()?' checked':'')+'> Count down the last 3 seconds out loud</label>'
     +(countdownOn()?voicePicker():'')
     +'<div class="field"><span class="lbl">Sound when rest is over</span><div class="btnrow">'
@@ -2302,8 +2319,10 @@ function stEnd(over,at){
   if(!typing()) render();
 }
 function stLog(){
-  var el=document.getElementById('st-score'), r=String(el?el.value:stT.score||'').trim().slice(0,60), d=stT.date||TODAY;
-  xSet(d,stT.k,null); xSet(d,stT.k,{k:stT.k,n:stT.n,c:stT.c,m:Math.min(600,Math.max(1,Math.round(stT.end/60000))),r:r});
+  var el=document.getElementById('st-score'), r=String(el?el.value:stT.score||'').trim().slice(0,60), d=stT.date||TODAY, m=Math.max(1,Math.round(stT.end/60000));
+  // The same workout timed twice in a day is added up. Only timed ones have r; "Mark done today" is an estimate, so it is replaced.
+  var was=xList(d).filter(function(e){return e.k===stT.k&&e.r!==undefined})[0]; if(was){m+=+was.m||0; r=[was.r,r].filter(Boolean).join(' + ').slice(0,120)}
+  xSet(d,stT.k,null); xSet(d,stT.k,{k:stT.k,n:stT.n,c:stT.c,m:Math.min(600,m),r:r});
   stT={}; stSave(); render(); toast('Saved to '+(d===TODAY?'today':dShort(d)));
 }
 function stTick(){
@@ -2516,7 +2535,7 @@ function woDetail(w){
     +'<button class="btnp" data-act="wo-plan">Add to my plan</button>'+(w.src==='mine'?'<button class="btnp danger" data-act="wo-del">Delete</button>':'')+'</div>';
   if(state.woDel) h+='<p class="note">Delete <b>'+esc(w.n)+'</b>? Anything you logged stays in your history. <span class="btnrow" style="margin-top:8px"><button class="btnp danger sm" data-act="wo-del-yes">Delete</button><button class="btnp sm" data-act="wo-del-no">Keep it</button></span></p>';
   if(w.f) h+=stPanel(w);
-  h+='<h3>Today · tick off as you go</h3><div class="list">'+w.ex.map(function(e){return exRow(e,l,TODAY)}).join('')+'</div>';
+  h+='<h3>Today · tick off as you go</h3><div class="list">'+w.ex.map(function(e){return exRow(e,l,TODAY,w.cat==='yoga')}).join('')+'</div>';
   return h;
 }
 function addWorkoutToPlan(w){
@@ -2669,7 +2688,7 @@ app.addEventListener('click',function(ev){
   unlockAudio();
   var b=ev.target.closest('[data-act]'); if(!b||b.disabled) return; var a=b.dataset.act, date=state.sel, e=state.edit;
   if(workoutClick(a,b)) return;
-  if(a==='chk'){date=b.dataset.date||date; var lg=W(date); lg.ex=lg.ex||{}; var s=lg.ex[b.dataset.id]=lg.ex[b.dataset.id]||{}; s.d=!s.d; touch(date); render(); if(s.d&&b.dataset.id.charAt(0)!=='r'&&cfg.autoRest!==false&&!styleOpen()) restStart(restSecs())}
+  if(a==='chk'){date=b.dataset.date||date; var lg=W(date); lg.ex=lg.ex||{}; var s=lg.ex[b.dataset.id]=lg.ex[b.dataset.id]||{}; s.d=!s.d; touch(date); render(); if(s.d&&b.dataset.lift&&cfg.autoRest!==false&&!styleOpen()) restStart(restSecs())}
   else if(a==='tm-start') tmStart();
   else if(a==='tm-pause') tmPause();
   else if(a==='tm-finish') tmFinish();
